@@ -1166,6 +1166,76 @@ class SPCTransactionsProtocolPart(ProtocolPart):
         :param str mode: The automation mode to set"""
         pass
 
+class PaymentRequestProtocolPart(ProtocolPart):
+    """Protocol part for acting on a Payment Request through a virtual payment handler"""
+    __metaclass__ = ABCMeta
+
+    name = "payment_request"
+
+    @abstractmethod
+    def set_virtual_payment_handler(self, identifier):
+        """Register a virtual payment handler
+
+        :param str identifier: A URL-based payment method identifier"""
+        pass
+
+    @abstractmethod
+    def clear_virtual_payment_handler(self, identifier):
+        """Remove a virtual payment handler
+
+        :param str identifier: A URL-based payment method identifier"""
+        pass
+
+    @abstractmethod
+    def accept_payment_request(self, details, payer_name, payer_email, payer_phone):
+        """Accept the showing payment request
+
+        :param details: The object the handler responds with, or None
+        :param payer_name: The payer's name, or None
+        :param payer_email: The payer's email, or None
+        :param payer_phone: The payer's phone, or None"""
+        pass
+
+    @abstractmethod
+    def abort_payment_request(self):
+        """Abort the showing payment request"""
+        pass
+
+    @abstractmethod
+    def change_shipping_address(self, address):
+        """Change the shipping address of the showing payment request
+
+        :param address: A ContactAddress dictionary"""
+        pass
+
+    @abstractmethod
+    def change_shipping_option(self, shipping_option_id):
+        """Change the shipping option of the showing payment request
+
+        :param str shipping_option_id: The id of a shipping option"""
+        pass
+
+    @abstractmethod
+    def change_payment_method(self, method_details):
+        """Change the payment method of the showing payment request
+
+        :param method_details: The methodDetails of the event, or None"""
+        pass
+
+    @abstractmethod
+    def change_payer_detail(self, payer_name, payer_email, payer_phone):
+        """Change the payer details of the showing payment request
+
+        :param payer_name: The payer's name, or None
+        :param payer_email: The payer's email, or None
+        :param payer_phone: The payer's phone, or None"""
+        pass
+
+    @abstractmethod
+    def get_payment_request_details(self):
+        """Get the details of the showing payment request"""
+        pass
+
 class RPHRegistrationsProtocolPart(ProtocolPart):
     """Protocol part for Custom Handlers registrations"""
     __metaclass__ = ABCMeta

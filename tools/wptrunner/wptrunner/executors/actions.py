@@ -387,6 +387,114 @@ class SetSPCTransactionModeAction:
         self.logger.debug("Setting SPC transaction mode to %s" % mode)
         return self.protocol.spc_transactions.set_spc_transaction_mode(mode)
 
+class SetVirtualPaymentHandlerAction:
+    name = "set_virtual_payment_handler"
+
+    def __init__(self, logger, protocol):
+        self.logger = logger
+        self.protocol = protocol
+
+    def __call__(self, payload):
+        identifier = payload["identifier"]
+        self.logger.debug("Setting virtual payment handler for %s" % identifier)
+        return self.protocol.payment_request.set_virtual_payment_handler(identifier)
+
+class ClearVirtualPaymentHandlerAction:
+    name = "clear_virtual_payment_handler"
+
+    def __init__(self, logger, protocol):
+        self.logger = logger
+        self.protocol = protocol
+
+    def __call__(self, payload):
+        identifier = payload["identifier"]
+        self.logger.debug("Clearing virtual payment handler for %s" % identifier)
+        return self.protocol.payment_request.clear_virtual_payment_handler(identifier)
+
+class AcceptPaymentRequestAction:
+    name = "accept_payment_request"
+
+    def __init__(self, logger, protocol):
+        self.logger = logger
+        self.protocol = protocol
+
+    def __call__(self, payload):
+        self.logger.debug("Accepting payment request")
+        return self.protocol.payment_request.accept_payment_request(
+            payload.get("details"), payload.get("payerName"),
+            payload.get("payerEmail"), payload.get("payerPhone"))
+
+class AbortPaymentRequestAction:
+    name = "abort_payment_request"
+
+    def __init__(self, logger, protocol):
+        self.logger = logger
+        self.protocol = protocol
+
+    def __call__(self, payload):
+        self.logger.debug("Aborting payment request")
+        return self.protocol.payment_request.abort_payment_request()
+
+class ChangeShippingAddressAction:
+    name = "change_shipping_address"
+
+    def __init__(self, logger, protocol):
+        self.logger = logger
+        self.protocol = protocol
+
+    def __call__(self, payload):
+        address = payload["address"]
+        self.logger.debug("Changing shipping address")
+        return self.protocol.payment_request.change_shipping_address(address)
+
+class ChangeShippingOptionAction:
+    name = "change_shipping_option"
+
+    def __init__(self, logger, protocol):
+        self.logger = logger
+        self.protocol = protocol
+
+    def __call__(self, payload):
+        shipping_option_id = payload["shipping_option_id"]
+        self.logger.debug("Changing shipping option to %s" % shipping_option_id)
+        return self.protocol.payment_request.change_shipping_option(shipping_option_id)
+
+class ChangePaymentMethodAction:
+    name = "change_payment_method"
+
+    def __init__(self, logger, protocol):
+        self.logger = logger
+        self.protocol = protocol
+
+    def __call__(self, payload):
+        self.logger.debug("Changing payment method")
+        return self.protocol.payment_request.change_payment_method(
+            payload.get("method_details"))
+
+class ChangePayerDetailAction:
+    name = "change_payer_detail"
+
+    def __init__(self, logger, protocol):
+        self.logger = logger
+        self.protocol = protocol
+
+    def __call__(self, payload):
+        self.logger.debug("Changing payer detail")
+        return self.protocol.payment_request.change_payer_detail(
+            payload.get("payerName"), payload.get("payerEmail"),
+            payload.get("payerPhone"))
+
+class GetPaymentRequestDetailsAction:
+    name = "get_payment_request_details"
+
+    def __init__(self, logger, protocol):
+        self.logger = logger
+        self.protocol = protocol
+
+    def __call__(self, payload):
+        self.logger.debug("Getting payment request details")
+        return self.protocol.payment_request.get_payment_request_details()
+
 class SetRPHRegistrationModeAction:
     name = "set_rph_registration_mode"
 
@@ -698,6 +806,15 @@ actions = [ClickAction,
            SetUserVerifiedAction,
            SetCredentialPropertiesAction,
            SetSPCTransactionModeAction,
+           SetVirtualPaymentHandlerAction,
+           ClearVirtualPaymentHandlerAction,
+           AcceptPaymentRequestAction,
+           AbortPaymentRequestAction,
+           ChangeShippingAddressAction,
+           ChangeShippingOptionAction,
+           ChangePaymentMethodAction,
+           ChangePayerDetailAction,
+           GetPaymentRequestDetailsAction,
            SetRPHRegistrationModeAction,
            CancelFedCMDialogAction,
            ClickFedCMDialogButtonAction,

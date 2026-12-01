@@ -708,6 +708,46 @@
         return create_context_action("set_spc_transaction_mode", context, {mode});
     };
 
+    window.test_driver_internal.set_virtual_payment_handler = function(identifier, context = null) {
+        return create_context_action("set_virtual_payment_handler", context, {identifier});
+    };
+
+    window.test_driver_internal.clear_virtual_payment_handler = function(identifier, context = null) {
+        return create_context_action("clear_virtual_payment_handler", context, {identifier});
+    };
+
+    window.test_driver_internal.accept_payment_request = function(params, context = null) {
+        const {details, payerName, payerEmail, payerPhone} = params;
+        return create_context_action("accept_payment_request", context,
+                                     {details, payerName, payerEmail, payerPhone});
+    };
+
+    window.test_driver_internal.abort_payment_request = function(context = null) {
+        return create_context_action("abort_payment_request", context, {});
+    };
+
+    window.test_driver_internal.change_shipping_address = function(address, context = null) {
+        return create_context_action("change_shipping_address", context, {address});
+    };
+
+    window.test_driver_internal.change_shipping_option = function(shipping_option_id, context = null) {
+        return create_context_action("change_shipping_option", context, {shipping_option_id});
+    };
+
+    window.test_driver_internal.change_payment_method = function(method_details, context = null) {
+        return create_context_action("change_payment_method", context, {method_details});
+    };
+
+    window.test_driver_internal.change_payer_detail = function(params, context = null) {
+        const {payerName, payerEmail, payerPhone} = params;
+        return create_context_action("change_payer_detail", context,
+                                     {payerName, payerEmail, payerPhone});
+    };
+
+    window.test_driver_internal.get_payment_request_details = function(context = null) {
+        return create_context_action("get_payment_request_details", context, {});
+    };
+
     window.test_driver_internal.set_rph_registration_mode = function(mode, context = null) {
         return create_context_action("set_rph_registration_mode", context, {mode});
     };

@@ -2128,6 +2128,167 @@
         },
 
         /**
+         * Registers a virtual payment handler for a URL-based payment
+         * method identifier.
+         *
+         * A `PaymentRequest <https://w3c.github.io/payment-request/>`_
+         * constructed afterwards with ``identifier`` in its methods can be
+         * acted on with the payment request methods below, in place of
+         * the user.
+         *
+         * @param {String} identifier - A URL-based payment method identifier.
+         * @param {WindowProxy} context - Browsing context in which
+         *                                to run the call, or null for the current
+         *                                browsing context.
+         *
+         * @returns {Promise} Fulfilled after the handler is registered, or
+         *                    rejected if registering it fails.
+         */
+        set_virtual_payment_handler: function(identifier, context=null) {
+          return window.test_driver_internal.set_virtual_payment_handler(identifier, context);
+        },
+
+        /**
+         * Removes the virtual payment handler registered for ``identifier``.
+         *
+         * @param {String} identifier - A URL-based payment method identifier.
+         * @param {WindowProxy} context - Browsing context in which
+         *                                to run the call, or null for the current
+         *                                browsing context.
+         *
+         * @returns {Promise} Fulfilled after the handler is removed.
+         */
+        clear_virtual_payment_handler: function(identifier, context=null) {
+          return window.test_driver_internal.clear_virtual_payment_handler(identifier, context);
+        },
+
+        /**
+         * Accepts the payment request showing in this tab, as the `user
+         * accepts the payment request algorithm
+         * <https://w3c.github.io/payment-request/#user-accepts-the-payment-request-algorithm>`_.
+         *
+         * All payment request methods below reject with "no such alert"
+         * until a request using a virtual payment handler is showing.
+         *
+         * @param {Object} [params] - ``details``, the object the handler
+         *                            responds with, and ``payerName``,
+         *                            ``payerEmail`` and ``payerPhone``.
+         * @param {WindowProxy} context - Browsing context in which
+         *                                to run the call, or null for the current
+         *                                browsing context.
+         *
+         * @returns {Promise} Fulfilled after the handler has responded.
+         */
+        accept_payment_request: function(params={}, context=null) {
+          return window.test_driver_internal.accept_payment_request(params, context);
+        },
+
+        /**
+         * Aborts the payment request showing in this tab, as the `user
+         * aborts the payment request algorithm
+         * <https://w3c.github.io/payment-request/#user-aborts-the-payment-request-algorithm>`_.
+         *
+         * @param {WindowProxy} context - Browsing context in which
+         *                                to run the call, or null for the current
+         *                                browsing context.
+         *
+         * @returns {Promise} Fulfilled after the request is aborted.
+         */
+        abort_payment_request: function(context=null) {
+          return window.test_driver_internal.abort_payment_request(context);
+        },
+
+        /**
+         * Runs the `shipping address changed algorithm
+         * <https://w3c.github.io/payment-request/#shipping-address-changed-algorithm>`_
+         * with ``address``. The address also goes into the response when
+         * the request is accepted.
+         *
+         * @param {Object} address - A dictionary with the members of
+         *                           `ContactAddress
+         *                           <https://w3c.github.io/contact-picker/#contactaddress>`_.
+         * @param {WindowProxy} context - Browsing context in which
+         *                                to run the call, or null for the current
+         *                                browsing context.
+         *
+         * @returns {Promise} Fulfilled after the change has been sent to
+         *                    the page.
+         */
+        change_shipping_address: function(address, context=null) {
+          return window.test_driver_internal.change_shipping_address(address, context);
+        },
+
+        /**
+         * Runs the `shipping option changed algorithm
+         * <https://w3c.github.io/payment-request/#shipping-option-changed-algorithm>`_
+         * with ``shipping_option_id``.
+         *
+         * @param {String} shipping_option_id - The id of one of the request's
+         *                                      shipping options.
+         * @param {WindowProxy} context - Browsing context in which
+         *                                to run the call, or null for the current
+         *                                browsing context.
+         *
+         * @returns {Promise} Fulfilled after the change has been sent to
+         *                    the page.
+         */
+        change_shipping_option: function(shipping_option_id, context=null) {
+          return window.test_driver_internal.change_shipping_option(shipping_option_id, context);
+        },
+
+        /**
+         * Runs the `payment method changed algorithm
+         * <https://w3c.github.io/payment-request/#payment-method-changed-algorithm>`_
+         * with ``method_details``.
+         *
+         * @param {Object} [method_details] - The methodDetails of the
+         *                                    resulting event.
+         * @param {WindowProxy} context - Browsing context in which
+         *                                to run the call, or null for the current
+         *                                browsing context.
+         *
+         * @returns {Promise} Fulfilled after the change has been sent to
+         *                    the page.
+         */
+        change_payment_method: function(method_details=null, context=null) {
+          return window.test_driver_internal.change_payment_method(method_details, context);
+        },
+
+        /**
+         * Runs the `payer detail changed algorithm
+         * <https://w3c.github.io/payment-request/#payer-detail-changed-algorithm>`_
+         * with the given payer details, during a retry.
+         *
+         * @param {Object} params - ``payerName``, ``payerEmail`` and
+         *                          ``payerPhone``.
+         * @param {WindowProxy} context - Browsing context in which
+         *                                to run the call, or null for the current
+         *                                browsing context.
+         *
+         * @returns {Promise} Fulfilled after the change has been sent to
+         *                    the page.
+         */
+        change_payer_detail: function(params, context=null) {
+          return window.test_driver_internal.change_payer_detail(params, context);
+        },
+
+        /**
+         * Gets the details of the payment request showing in this tab: the
+         * request's `[[details]]
+         * <https://w3c.github.io/payment-request/#dfn-details>`_ after
+         * every update so far.
+         *
+         * @param {WindowProxy} context - Browsing context in which
+         *                                to run the call, or null for the current
+         *                                browsing context.
+         *
+         * @returns {Promise} Fulfilled with a PaymentDetailsInit dictionary.
+         */
+        get_payment_request_details: function(context=null) {
+          return window.test_driver_internal.get_payment_request_details(context);
+        },
+
+        /**
          * Sets the current registration automation mode for Register Protocol Handlers.
          *
          * This function places `Register Protocol Handlers
@@ -3047,6 +3208,42 @@
 
         async set_spc_transaction_mode(mode, context=null) {
             throw new Error("set_spc_transaction_mode() is not implemented by testdriver-vendor.js");
+        },
+
+        async set_virtual_payment_handler(identifier, context=null) {
+            throw new Error("set_virtual_payment_handler() is not implemented by testdriver-vendor.js");
+        },
+
+        async clear_virtual_payment_handler(identifier, context=null) {
+            throw new Error("clear_virtual_payment_handler() is not implemented by testdriver-vendor.js");
+        },
+
+        async accept_payment_request(params, context=null) {
+            throw new Error("accept_payment_request() is not implemented by testdriver-vendor.js");
+        },
+
+        async abort_payment_request(context=null) {
+            throw new Error("abort_payment_request() is not implemented by testdriver-vendor.js");
+        },
+
+        async change_shipping_address(address, context=null) {
+            throw new Error("change_shipping_address() is not implemented by testdriver-vendor.js");
+        },
+
+        async change_shipping_option(shipping_option_id, context=null) {
+            throw new Error("change_shipping_option() is not implemented by testdriver-vendor.js");
+        },
+
+        async change_payment_method(method_details, context=null) {
+            throw new Error("change_payment_method() is not implemented by testdriver-vendor.js");
+        },
+
+        async change_payer_detail(params, context=null) {
+            throw new Error("change_payer_detail() is not implemented by testdriver-vendor.js");
+        },
+
+        async get_payment_request_details(context=null) {
+            throw new Error("get_payment_request_details() is not implemented by testdriver-vendor.js");
         },
 
         set_rph_registration_mode: function(mode, context=null) {

@@ -25,7 +25,7 @@ from .executorwebdriver import (
     WebDriverTestharnessExecutor,
     WebDriverTestharnessProtocolPart,
 )
-from .protocol import LeakProtocolPart, ProtocolPart
+from .protocol import LeakProtocolPart, PaymentRequestProtocolPart, ProtocolPart
 
 here = os.path.dirname(__file__)
 
@@ -194,6 +194,58 @@ class ChromeDriverFedCMProtocolPart(WebDriverFedCMProtocolPart):
                                                    f"{self.parent.vendor_prefix}/fedcm/confirmidplogin")
 
 
+class ChromeDriverPaymentRequestProtocolPart(PaymentRequestProtocolPart):
+    # Chromium's commands fail with this message until a payment request has
+    # reached the virtual payment handler. Map it to the WebDriver error the
+    # proposed commands use for that state.
+    not_showing_message = "No payment request has invoked a virtual payment handler."
+
+    def _execute(self, command, params=None):
+        try:
+            return self.parent.cdp.execute_cdp_command(f"Page.{command}", params)
+        except error.UnknownErrorException as e:
+            if self.not_showing_message in str(e):
+                raise error.NoSuchAlertException(message=self.not_showing_message) from e
+            raise
+
+    def set_virtual_payment_handler(self, identifier):
+        self._execute("setVirtualPaymentHandler", {"paymentMethodIdentifier": identifier})
+
+    def clear_virtual_payment_handler(self, identifier):
+        self._execute("clearVirtualPaymentHandler", {"paymentMethodIdentifier": identifier})
+
+    def accept_payment_request(self, details, payer_name, payer_email, payer_phone):
+        params = {key: value for key, value in [("details", details),
+                                                ("payerName", payer_name),
+                                                ("payerEmail", payer_email),
+                                                ("payerPhone", payer_phone)]
+                  if value is not None}
+        self._execute("acceptPaymentRequest", params)
+
+    def abort_payment_request(self):
+        self._execute("abortPaymentRequest")
+
+    def change_shipping_address(self, address):
+        self._execute("changeShippingAddress", {"address": address})
+
+    def change_shipping_option(self, shipping_option_id):
+        self._execute("changeShippingOption", {"shippingOptionId": shipping_option_id})
+
+    def change_payment_method(self, method_details):
+        params = {"methodDetails": method_details} if method_details is not None else {}
+        self._execute("changePaymentMethod", params)
+
+    def change_payer_detail(self, payer_name, payer_email, payer_phone):
+        params = {key: value for key, value in [("payerName", payer_name),
+                                                ("payerEmail", payer_email),
+                                                ("payerPhone", payer_phone)]
+                  if value is not None}
+        self._execute("changePayerDetail", params)
+
+    def get_payment_request_details(self):
+        return self._execute("getPaymentRequestDetails")["details"]
+
+
 class ChromeDriverAccessibilityProtocolPart(WebDriverAccessibilityProtocolPart):
     def setup(self):
         super().setup()
@@ -350,6 +402,7 @@ class ChromeDriverProtocol(WebDriverProtocol):
         ChromeDriverBaseProtocolPart,
         ChromeDriverDevToolsProtocolPart,
         ChromeDriverFedCMProtocolPart,
+        ChromeDriverPaymentRequestProtocolPart,
         ChromeDriverTestDriverProtocolPart,
         ChromeDriverTestharnessProtocolPart,
         ChromeDriverTracingProtocolPart,
@@ -376,6 +429,7 @@ class ChromeDriverBidiProtocol(WebDriverBidiProtocol):
         ChromeDriverBaseProtocolPart,
         ChromeDriverDevToolsProtocolPart,
         ChromeDriverFedCMProtocolPart,
+        ChromeDriverPaymentRequestProtocolPart,
         ChromeDriverTestharnessProtocolPart,
         ChromeDriverTracingProtocolPart,
     ]

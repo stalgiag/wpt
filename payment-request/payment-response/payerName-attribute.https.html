@@ -1,0 +1,31 @@
+<!doctype html>
+<meta charset="utf8">
+<link rel="help" href="https://w3c.github.io/payment-request/#dom-paymentresponse-payername">
+<title>
+  PaymentResponse.prototype.payerName attribute
+</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="../resources/virtual-payment-handler.js"></script>
+<script src="automated-helpers.js"></script>
+<script>
+// The user provides a payer name even when the request does not ask for one.
+const accept = { details: {}, payerName: "web platform test" };
+
+promise_test(t => runAutomatedTest(t, undefined, { payerName: null }, accept),
+  "payerName attribute is null when option is undefined.");
+
+promise_test(t => runAutomatedTest(t, { requestPayerName: undefined }, { payerName: null }, accept),
+  "payerName attribute is null when requestPayerName is undefined.");
+
+promise_test(t => runAutomatedTest(t, { requestPayerName: false }, { payerName: null }, accept),
+  "payerName attribute is null when requestPayerName is false.");
+
+promise_test(t => runAutomatedTest(t, { requestPayerName: true }, { payerName: "web platform test" }, accept),
+  "payerName attribute is 'web platform test' when requestPayerName is true.");
+
+promise_test(t => runAutomatedTest(t, { requestPayerName: "yep" }, { payerName: "web platform test" }, accept),
+  "payerName attribute is 'web platform test' when requestPayerName is truthy.");
+</script>
