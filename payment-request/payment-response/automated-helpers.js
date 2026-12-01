@@ -3,13 +3,17 @@
 
 /**
  * Creates a payment request, shows it, and accepts it with `acceptParams`.
+ * If the request asks for shipping, the shipping address is changed to
+ * `shippingAddress` first, and the page updates with the same details.
  *
  * @param {Test} t
  * @param {PaymentOptions?} options
  * @param {String?} id
  * @param {Object} acceptParams The params of test_driver.accept_payment_request().
+ * @param {Object?} shippingAddress The params of test_driver.change_shipping_address().
  */
-async function getAcceptedPaymentRequestResponse(t, options, id, acceptParams) {
+async function getAcceptedPaymentRequestResponse(t, options, id, acceptParams,
+                                                 shippingAddress) {
   await setUpVirtualPaymentHandler(t);
   const methods = [{ supportedMethods: virtualPaymentMethod }];
   const details = {
@@ -40,9 +44,19 @@ async function getAcceptedPaymentRequestResponse(t, options, id, acceptParams) {
     ],
   };
   const request = new PaymentRequest(methods, details, options);
-  request.onshippingaddresschange = ev => ev.updateWith(details);
+  const addressChanged = new Promise(resolve => {
+    request.onshippingaddresschange = ev => {
+      ev.updateWith(details);
+      resolve();
+    };
+  });
   request.onshippingoptionchange = ev => ev.updateWith(details);
   const [showPromise] = await showWithActivation(request);
+  if (options && options.requestShipping) {
+    await whenShowing(t, showPromise,
+                      () => test_driver.change_shipping_address(shippingAddress));
+    await addressChanged;
+  }
   await whenShowing(t, showPromise,
                     () => test_driver.accept_payment_request(acceptParams));
   const response = await showPromise;

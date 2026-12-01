@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<!-- Copyright © 2017 Chromium authors and World Wide Web Consortium, (Massachusetts Institute of Technology, ERCIM, Keio University, Beihang). -->
+<meta charset="utf-8">
+<title>Test for PaymentRequest shippingAddress attribute</title>
+<link rel="help" href="https://w3c.github.io/payment-request/#shippingaddress-attribute">
+<link rel="help" href="https://w3c.github.io/payment-request/#onshippingaddresschange-attribute">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="resources/virtual-payment-handler.js"></script>
+<script>
+const validMethods = Object.freeze([{ supportedMethods: virtualPaymentMethod }]);
+const validAmount = Object.freeze({ currency: "USD", value: "5.00" });
+const validTotal = Object.freeze({
+  label: "label",
+  amount: validAmount,
+});
+const validShippingOption = Object.freeze({
+  id: "valid",
+  label: "Shipping Option",
+  amount: validAmount,
+  selected: false,
+});
+const validDetails = Object.freeze({
+  total: validTotal,
+  shippingOptions: [validShippingOption],
+});
+const requestShipping = Object.freeze({
+  requestShipping: true,
+});
+// Every member that the shipping address changed algorithm redacts is set.
+const shippingAddress = Object.freeze({
+  country: "AF",
+  addressLine: ["1 wpt street"],
+  city: "Kabul",
+  postalCode: "1001",
+  organization: "w3c",
+  recipient: "web platform test",
+  phone: "+93123456789",
+});
+
+promise_test(async t => {
+  await setUpVirtualPaymentHandler(t);
+  const request = new PaymentRequest(
+    validMethods,
+    validDetails,
+    requestShipping
+  );
+  assert_equals(
+    request.shippingAddress,
+    null,
+    "request.shippingAddress must initially be null"
+  );
+  const listenerPromise = new Promise(resolve => {
+    request.addEventListener("shippingaddresschange", () => {
+      resolve(request.shippingAddress);
+    });
+  });
+  const handlerPromise = new Promise(resolve => {
+    request.onshippingaddresschange = () => {
+      resolve(request.shippingAddress);
+    };
+  });
+  const [showPromise] = await showWithActivation(request);
+  showPromise.catch(err => err);
+  await whenShowing(t, showPromise,
+                    () => test_driver.change_shipping_address(shippingAddress));
+  const results = await Promise.all([listenerPromise, handlerPromise]);
+  results.forEach(obj => {
+    assert_true(obj instanceof ContactAddress,
+                "Expected instance of ContactAddress");
+    assert_equals(obj.organization, "", "organization should be redacted");
+    assert_equals(obj.phone, "", "phone should be redacted");
+    assert_equals(obj.recipient, "", "recipient should be redacted");
+    assert_equals(obj.addressLine.length, 0, "addressLine should be redacted");
+  });
+  await request.abort();
+}, "When the shipping address is changed, request.shippingAddress is a ContactAddress.");
+</script>
