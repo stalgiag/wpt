@@ -1,0 +1,107 @@
+<!DOCTYPE html> <meta charset="utf-8" />
+<title>Warn when errorFields don't match request[[options]]</title>
+<link rel="help" href="https://github.com/w3c/payment-request/pull/807" />
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js?feature=bidi"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="../resources/virtual-payment-handler.js"></script>
+<script src="automated-helpers.js"></script>
+<script>
+  test(() => {
+    assert_true(
+      "retry" in PaymentResponse.prototype,
+      "retry must be in prototype"
+    );
+    assert_true(
+      PaymentResponse.prototype.retry instanceof Function,
+      "retry must be a function"
+    );
+  }, "PaymentResponse.prototype must have a retry() function (smoke test).");
+
+  const defaultOptions = {
+    requestPayerName: false,
+    requestPayerEmail: false,
+    requestPayerPhone: false,
+    requestShipping: false,
+  };
+  const accept = { details: {} };
+
+  // Resolves with the next warning logged to the console.
+  function nextWarning() {
+    return new Promise(resolve => {
+      const removeHandler = test_driver.bidi.log.entry_added.on(entry => {
+        if (entry.level === "warn") {
+          removeHandler();
+          resolve(entry);
+        }
+      });
+    });
+  }
+
+  function testShowWarning(testName, errorFields) {
+    promise_test(async t => {
+      const { response } = await getAcceptedPaymentRequestResponse(
+          t, defaultOptions, undefined, accept);
+      // Subscribe after the response, so earlier console messages are not
+      // reported.
+      const unsubscribe =
+          await test_driver.bidi.log.entry_added.subscribe({contexts: [window]});
+      t.add_cleanup(async () => await unsubscribe());
+      const warning = nextWarning();
+      const retryPromise = response.retry(errorFields);
+      await warning;
+      // Pay again.
+      await whenShowing(t, retryPromise,
+                        () => test_driver.accept_payment_request(accept));
+      await retryPromise;
+      await response.complete();
+    }, testName);
+  }
+
+  testShowWarning(
+    "Show warning if `requestPayerName` if false, and `errorFields.payer.name` is present.",
+    {payer: {name: 'Dont show this'}});
+  testShowWarning(
+    "Show warning if `requestPayerEmail` if false, and `errorFields.payer.email` is present.",
+    {payer: {email: 'Dont show this'}});
+  testShowWarning(
+    "Show warning if `requestPayerPhone` if false, and `errorFields.payer.phone` is present.",
+    {payer: {phone: 'Dont show this'}});
+  testShowWarning(
+    "Show warning if `requestShipping` if false, and `errorFields.shippingAddress` member present.",
+    {shippingAddress: {}});
+  testShowWarning(
+    "Show warning if `requestShipping` if false, and `errorFields.shippingAddress.addressLine` member present.",
+    {shippingAddress: {addressLine: 'Dont show this'}});
+  testShowWarning(
+    "Show warning if `requestShipping` if false, and `errorFields.shippingAddress.city` member present.",
+    {shippingAddress: {city: 'Dont show this'}});
+  testShowWarning(
+    "Show warning if `requestShipping` if false, and `errorFields.shippingAddress.country` member present.",
+    {shippingAddress: {country: 'Dont show this'}});
+  testShowWarning(
+    "Show warning if `requestShipping` if false, and `errorFields.shippingAddress.dependentLocality` member present.",
+    {shippingAddress: {dependentLocality: 'Dont show this'}});
+  testShowWarning(
+    "Show warning if `requestShipping` if false, and `errorFields.shippingAddress.organization` member present.",
+    {shippingAddress: {organization: 'Dont show this'}});
+  testShowWarning(
+    "Show warning if `requestShipping` if false, and `errorFields.shippingAddress.phone` member present.",
+    {shippingAddress: {phone: 'Dont show this'}});
+  testShowWarning(
+    "Show warning if `requestShipping` if false, and `errorFields.shippingAddress.postalCode` member present.",
+    {shippingAddress: {postalCode: 'Dont show this'}});
+  testShowWarning(
+    "Show warning if `requestShipping` if false, and `errorFields.shippingAddress.recipient` member present.",
+    {shippingAddress: {recipient: 'Dont show this'}});
+  testShowWarning(
+    "Show warning if `requestShipping` if false, and `errorFields.shippingAddress.region` member present.",
+    {shippingAddress: {region: 'Dont show this'}});
+  testShowWarning(
+    "Show warning if `requestShipping` if false, and `errorFields.shippingAddress.regionCode` member present.",
+    {shippingAddress: {regionCode: 'Dont show this'}});
+  testShowWarning(
+    "Show warning if `requestShipping` if false, and `errorFields.shippingAddress.sortingCode` member present.",
+    {shippingAddress: {sortingCode: 'Dont show this'}});
+</script>

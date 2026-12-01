@@ -1,0 +1,145 @@
+<!doctype html>
+<meta charset="utf8">
+<link rel="help" href="https://w3c.github.io/payment-request/#algorithms">
+<link rel="help" href="https://w3c.github.io/payment-request/#user-aborts-the-payment-request-algorithm">
+<link rel="help" href="https://www.w3.org/TR/payment-request/#shipping-address-changed-algorithm">
+<link rel="help" href="https://w3c.github.io/payment-request/#shipping-option-changed-algorithm">
+<title>
+  Payment Request algorithms
+</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="resources/virtual-payment-handler.js"></script>
+<script>
+const methods = [
+  {
+    supportedMethods: virtualPaymentMethod,
+  },
+];
+const shippingOptions = {
+  shippingOptions: [
+    {
+      id: "fail",
+      label: "Option 1",
+      amount: {
+        currency: "USD",
+        value: "5.00",
+      },
+      selected: true,
+    },
+    {
+      id: "pass",
+      label: "Option 2",
+      amount: {
+        currency: "USD",
+        value: "5.00",
+      },
+    },
+  ],
+};
+
+const detailsNoShippingOptions = {
+  total: {
+    label: "Total due",
+    amount: {
+      currency: "USD",
+      value: "1.0",
+    },
+  },
+};
+
+const detailsWithShippingOptions = Object.assign(
+  {
+    total: {
+      label: "Total due",
+      amount: {
+        currency: "USD",
+        value: "1.0",
+      },
+    },
+  },
+  shippingOptions
+);
+
+const options = {
+  requestShipping: true,
+};
+
+const shippingAddress = {
+  country: "AF",
+  addressLine: ["1 wpt street"],
+  city: "Kabul",
+  postalCode: "1001",
+  recipient: "web platform test",
+};
+
+function testFireEvent(testName, details, eventName) {
+  promise_test(async t => {
+    await setUpVirtualPaymentHandler(t);
+    new PaymentRequest(methods, detailsNoShippingOptions, options);
+    const request = new PaymentRequest(methods, details, options);
+    const handlerPromise = new Promise(resolve => {
+      request[`on${eventName}`] = event => {
+        // "prevent immediate propagation" flag is set.
+        // This listener below won't fire!
+        event.updateWith(details);
+        resolve(event);
+      };
+    });
+    // This listener should never fire because the
+    // the event handler caused "prevent immediate propagation" to be set.
+    request.addEventListener(
+      eventName,
+      t.unreached_func("Second event listener should never fire")
+    );
+    const [showPromise] = await showWithActivation(request);
+    if (eventName === "shippingaddresschange") {
+      await whenShowing(t, showPromise,
+                        () => test_driver.change_shipping_address(shippingAddress));
+    } else {
+      // Paying needs a shipping address, which the user has already chosen
+      // in the manual test.
+      const addressChanged = new Promise(resolve => {
+        request.addEventListener("shippingaddresschange", resolve, { once: true });
+      });
+      await whenShowing(t, showPromise,
+                        () => test_driver.change_shipping_address(shippingAddress));
+      await addressChanged;
+      await test_driver.change_shipping_option("pass");
+    }
+    const event = await handlerPromise;
+    await test_driver.accept_payment_request({ details: {} });
+    const response = await showPromise;
+    assert_true(
+      event instanceof window.PaymentRequestUpdateEvent,
+      "Expected instances of PaymentRequestUpdateEvent"
+    );
+    await response.complete("success");
+  }, testName);
+}
+
+promise_test(async t => {
+  await setUpVirtualPaymentHandler(t);
+  const request = new PaymentRequest(methods, detailsNoShippingOptions);
+  const [showPromise] = await showWithActivation(request);
+  await whenShowing(t, showPromise, () => test_driver.abort_payment_request());
+  // The user aborted
+  await promise_rejects_dom(t, "AbortError", showPromise);
+  // [[state]] is now closed
+  await promise_rejects_dom(t, "InvalidStateError", request.show());
+}, "If the user aborts, the UA must run the user aborts the payment request algorithm.");
+
+testFireEvent(
+  "The shipping address changed algorithm runs when the user provides a new shipping address.",
+  detailsWithShippingOptions,
+  "shippingaddresschange"
+);
+
+testFireEvent(
+  "The shipping option changed algorithm runs when the user chooses a new shipping option.",
+  detailsWithShippingOptions,
+  "shippingoptionchange"
+);
+</script>

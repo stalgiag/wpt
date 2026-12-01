@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Test for validity of payment method identifiers when calling updateWith() method</title>
+<link rel="help" href="https://www.w3.org/TR/payment-request/#updatewith()-method">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="resources/virtual-payment-handler.js"></script>
+<script>
+"use strict";
+setup({
+  allow_uncaught_exception: true,
+});
+const validMethod = Object.freeze({
+  supportedMethods: virtualPaymentMethod,
+});
+
+const validMethods = Object.freeze([validMethod]);
+
+const validAmount = Object.freeze({
+  currency: "USD",
+  value: "1.0",
+});
+
+const validTotal = Object.freeze({
+  label: "Default Total",
+  amount: validAmount,
+});
+
+const validShippingOption = Object.freeze({
+  id: "standard",
+  label: "Shipping option",
+  amount: validAmount,
+  selected: true,
+});
+
+const validDetails = Object.freeze({
+  total: validTotal,
+  shippingOptions: [validShippingOption],
+});
+
+// The manual test's valid modifier is for basic-card; this one is for the
+// method in use.
+const validModifier = Object.freeze({
+  supportedMethods: virtualPaymentMethod,
+  total: validTotal,
+});
+
+const shippingAddress = Object.freeze({
+  country: "AF",
+  addressLine: ["1 wpt street"],
+  city: "Kabul",
+  postalCode: "1001",
+  recipient: "web platform test",
+});
+
+function runTest(testName, { invalidMethod }) {
+  promise_test(async t => {
+    await setUpVirtualPaymentHandler(t);
+    const request = new PaymentRequest(validMethods, validDetails, {
+      requestShipping: true,
+    });
+    const listener = ev => {
+      const invalidModifier = Object.assign({}, validModifier, {
+        supportedMethods: invalidMethod,
+      });
+      const invalidDetails = Object.assign({}, validDetails, {
+        modifiers: [validModifier, invalidModifier],
+      });
+      ev.updateWith(invalidDetails);
+    };
+    // We test against a valid and an invalid modifier
+    request.addEventListener("shippingaddresschange", listener, { once: true });
+    const [showPromise] = await showWithActivation(request);
+    await whenShowing(t, showPromise,
+                      () => test_driver.change_shipping_address(shippingAddress));
+    await promise_rejects_js(t, RangeError, showPromise);
+  }, testName);
+}
+
+runTest("Must throw if the URL has a password.",
+        {invalidMethod: 'https://:password@example.com'});
+runTest("Must throw if the URL has a username.",
+        {invalidMethod: 'https://username@example.com'});
+runTest("Must throw if the URL has a username and a password.",
+        {invalidMethod: 'https://username:password@example.com/pay'});
+runTest("Must throw if it's http, and has a username and password.",
+        {invalidMethod: 'http://username:password@example.com/pay'});
+runTest("Must throw if the URL is invalid (port range).",
+        {invalidMethod: 'http://foo.com:100000000/pay'});
+runTest("Must throw if the PMI contains characters that are out of range.",
+        {invalidMethod: 'basic-💳'});
+runTest("Must throw if not https.",
+        {invalidMethod: 'not-https://wpt.fyi/payment-request'});
+runTest("Must throw if the standardized PMI contains characters outside the ascii range.",
+        {invalidMethod: '¡basic-*-card!'});
+runTest("Must throw if standardized PMI has uppercase characters.",
+        {invalidMethod: 'Basic-Card'});
+</script>

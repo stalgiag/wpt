@@ -1,0 +1,185 @@
+<!doctype html>
+<meta charset="utf8">
+<link rel="help" href="https://www.w3.org/TR/payment-request/#updatewith()-method">
+<link rel="help" href="https://github.com/w3c/payment-request/pull/591">
+<title>
+  PaymentRequestUpdateEvent.updateWith() needs to be called immediately
+</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="../resources/virtual-payment-handler.js"></script>
+<script>
+const validMethods = Object.freeze([{ supportedMethods: virtualPaymentMethod }]);
+const validAmount = Object.freeze({ currency: "USD", value: "5.00" });
+const validTotal = Object.freeze({
+  label: "label",
+  amount: validAmount,
+});
+const validShippingOptionA = Object.freeze({
+  id: "a-shipping-option",
+  label: "A shipping option",
+  amount: validAmount,
+  selected: true,
+});
+const validShippingOptionB = Object.freeze({
+  id: "b-shipping-option",
+  label: "B shipping option",
+  amount: validAmount,
+});
+const validDetails = Object.freeze({
+  total: validTotal,
+  shippingOptions: [validShippingOptionA, validShippingOptionB],
+});
+const validOptions = Object.freeze({
+  requestShipping: true,
+});
+const shippingAddress = Object.freeze({
+  country: "AF",
+  addressLine: ["1 wpt street"],
+  city: "Kabul",
+  postalCode: "1001",
+  recipient: "web platform test",
+});
+
+promise_test(async t => {
+  await setUpVirtualPaymentHandler(t);
+  const request = new PaymentRequest(
+    validMethods,
+    validDetails,
+    validOptions
+  );
+  const eventPromise = new Promise((resolve, reject) => {
+    request.addEventListener(
+      "shippingaddresschange",
+      ev => {
+        // Forces updateWith() to be run in the next event loop tick so that
+        // [[waitForUpdate]] is already true when it runs.
+        t.step_timeout(() => {
+          try {
+            ev.updateWith(validDetails);
+            resolve(); // This is bad.
+          } catch (err) {
+            reject(err); // this is good.
+          }
+        });
+      },
+      { once: true }
+    );
+  });
+  // Handle the rejection before the event can fire, so it is never unhandled.
+  const eventRejected = promise_rejects_dom(
+    t,
+    "InvalidStateError",
+    eventPromise,
+    "The event loop already spun, so [[waitForUpdate]] is now true"
+  );
+  const [acceptPromise] = await showWithActivation(request);
+  await whenShowing(t, acceptPromise,
+                    () => test_driver.change_shipping_address(shippingAddress));
+  await eventRejected;
+  await test_driver.accept_payment_request({ details: {} });
+  const response = await acceptPromise;
+  await response.complete();
+}, "updateWith() must be called immediately, otherwise must throw an InvalidStateError.");
+
+promise_test(async t => {
+  await setUpVirtualPaymentHandler(t);
+  const request = new PaymentRequest(
+    validMethods,
+    validDetails,
+    validOptions
+  );
+  const eventPromise = new Promise((resolve, reject) => {
+    request.addEventListener("shippingaddresschange", async ev => {
+      const p = Promise.resolve(validDetails);
+      ev.updateWith(p);
+      await p;
+      try {
+        ev.updateWith(validDetails);
+        resolve(); // this is bad, we should never get to here.
+      } catch (err) {
+        reject(err); // this is good!
+      }
+    });
+  });
+  // Handle the rejection before the event can fire, so it is never unhandled.
+  const eventRejected = promise_rejects_dom(
+    t,
+    "InvalidStateError",
+    eventPromise,
+    "Expected eventPromise to have rejected, because updateWith() was a called twice"
+  );
+  const [responsePromise] = await showWithActivation(request);
+  await whenShowing(t, responsePromise,
+                    () => test_driver.change_shipping_address(shippingAddress));
+  await eventRejected;
+  await test_driver.accept_payment_request({ details: {} });
+  const response = await responsePromise;
+  await response.complete();
+}, "Once the event has performed an update, subsequent calls to updateWith() must throw InvalidStateError.");
+
+promise_test(async t => {
+  await setUpVirtualPaymentHandler(t);
+  const request = new PaymentRequest(
+    validMethods,
+    validDetails,
+    validOptions
+  );
+
+  // Register both listeners. Each calls updateWith() while its event is
+  // dispatched, which sets [[waitForUpdate]] to true.
+  const addressChangedPromise = new Promise(resolve => {
+    request.addEventListener("shippingaddresschange", ev => {
+      ev.updateWith(validDetails);
+      resolve(ev);
+    }, {
+      once: true,
+    });
+  });
+
+  const optionChangedPromise = new Promise(resolve => {
+    request.addEventListener("shippingoptionchange", ev => {
+      ev.updateWith(validDetails);
+      resolve(ev);
+    }, {
+      once: true,
+    });
+  });
+
+  const [responsePromise] = await showWithActivation(request);
+
+  // Let's wait for the address to change.
+  await whenShowing(t, responsePromise,
+                    () => test_driver.change_shipping_address(shippingAddress));
+  const addressChangeEvent = await addressChangedPromise;
+
+  // Let's wait for the shippingOption.
+  await test_driver.change_shipping_option("b-shipping-option");
+  const optionChangeEvent = await optionChangedPromise;
+
+  // Here, we try to be sneaky, and reuse the addressChangeEvent to perform the update.
+  // However, addressChangeEvent [[waitingForUpdate]] is true, so it throws.
+  assert_throws_dom(
+    "InvalidStateError",
+    () => {
+      addressChangeEvent.updateWith(validDetails);
+    },
+    "addressChangeEvent [[waitingForUpdate]] is true, so it must throw"
+  );
+
+  // optionChangeEvent was usable while it was dispatched, but not after.
+  assert_throws_dom(
+    "InvalidStateError",
+    () => {
+      optionChangeEvent.updateWith(validDetails);
+    },
+    "optionChangeEvent [[waitingForUpdate]] is true, so it must throw"
+  );
+
+  await test_driver.accept_payment_request({ details: {} });
+  const response = await responsePromise;
+  await response.complete();
+}, "Recycling events must not be possible.");
+</script>

@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<meta charset="utf-8" />
+<title>Test for PaymentRequest shippingOption dynamic updating</title>
+<link
+  rel="help"
+  href="https://w3c.github.io/payment-request/#shippingoption-attribute"
+/>
+<link
+  rel="help"
+  href="https://w3c.github.io/payment-request/#onshippingoptionchange-attribute"
+/>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="resources/virtual-payment-handler.js"></script>
+<script>
+  const validMethods = Object.freeze([{ supportedMethods: virtualPaymentMethod }]);
+  const validAmount = Object.freeze({ currency: "USD", value: "5.00" });
+  const validTotal = Object.freeze({
+    label: "label",
+    amount: validAmount,
+  });
+  const validDetails = Object.freeze({ total: validTotal });
+
+  const initialValidShippingOption = Object.freeze({
+    id: "default-method",
+    label: "Default shipping method",
+    amount: validAmount,
+    selected: true,
+  });
+
+  const validDynamicShippingOption = Object.freeze({
+    id: "dynamically-added-id",
+    label: "Dynamically added shipping option",
+    amount: validAmount,
+    selected: false,
+  });
+
+  const requestShipping = Object.freeze({
+    requestShipping: true,
+  });
+
+  const shippingAddress = Object.freeze({
+    country: "AF",
+    addressLine: ["1 wpt street"],
+    city: "Kabul",
+    postalCode: "1001",
+    recipient: "web platform test",
+  });
+
+  promise_test(async (t) => {
+    await setUpVirtualPaymentHandler(t);
+    const detailsWithShippingOptions = {
+      ...validDetails,
+      shippingOptions: [initialValidShippingOption],
+    };
+    const request = new PaymentRequest(
+      validMethods,
+      detailsWithShippingOptions,
+      requestShipping
+    );
+    const shippingAddressChangeListener = new Promise((resolve) => {
+      request.addEventListener(
+        "shippingaddresschange",
+        (ev) => {
+          // resolve(request.shippingOption);
+          ev.updateWith({
+            shippingOptions: [
+              initialValidShippingOption,
+              validDynamicShippingOption,
+            ],
+          });
+          resolve();
+        },
+        { once: true }
+      );
+    });
+    const handlerPromise = new Promise((resolve) => {
+      request.onshippingoptionchange = () => {
+        resolve(request.shippingOption);
+      };
+    });
+    const [showPromise] = await showWithActivation(request);
+    showPromise.catch((err) => err);
+
+    // The manual test's first step, checked by eye: there is only one
+    // shipping option, "Default shipping method".
+    const before = await whenShowing(
+      t, showPromise, () => test_driver.get_payment_request_details());
+    assert_array_equals(
+      before.shippingOptions.map((option) => option.label),
+      ["Default shipping method"],
+      "Initially, the only shipping option is the default one"
+    );
+
+    await test_driver.change_shipping_address(shippingAddress);
+    await shippingAddressChangeListener;
+
+    // The manual test's third step, checked by eye: the update added
+    // "Dynamically added shipping option".
+    const after = await test_driver.get_payment_request_details();
+    assert_array_equals(
+      after.shippingOptions.map((option) => option.label),
+      ["Default shipping method", "Dynamically added shipping option"],
+      "After the update, the dynamically added option is shown"
+    );
+    await test_driver.change_shipping_option("dynamically-added-id");
+
+    const results = await Promise.all([
+      shippingAddressChangeListener,
+      handlerPromise,
+    ]);
+    assert_true(
+      results[1] === "dynamically-added-id",
+      "Expected dynamically-added-id as the shippingOption"
+    );
+    await request.abort();
+  }, "When the address is changed, shipping methods can be updated");
+</script>

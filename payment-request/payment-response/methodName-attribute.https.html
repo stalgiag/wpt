@@ -1,0 +1,18 @@
+<!doctype html>
+<meta charset="utf8">
+<link rel="help" href="https://w3c.github.io/payment-request/#dom-paymentresponse-methodname">
+<title>
+  PaymentResponse.prototype.methodName attribute
+</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="../resources/virtual-payment-handler.js"></script>
+<script src="automated-helpers.js"></script>
+<script>
+const accept = { details: {} };
+
+promise_test(t => runAutomatedTest(t, {}, { methodName: virtualPaymentMethod }, accept),
+  "Expect the payment method identifier to be the identifier of the method the user paid with.");
+</script>

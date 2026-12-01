@@ -1,0 +1,21 @@
+<!doctype html>
+<meta charset="utf8">
+<link rel="help" href="https://w3c.github.io/payment-request/#dom-paymentresponse-requestid">
+<title>
+  PaymentResponse.prototype.requestId attribute
+</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="../resources/virtual-payment-handler.js"></script>
+<script src="automated-helpers.js"></script>
+<script>
+const accept = { details: {} };
+
+promise_test(t => runAutomatedTest(t, {}, {}, accept),
+  "Must mirror the payment request's automatically set id");
+
+promise_test(t => runAutomatedTest(t, {}, { requestId: "pass" }, accept, "pass"),
+  "Must mirror the payment request's explicitly set id");
+</script>

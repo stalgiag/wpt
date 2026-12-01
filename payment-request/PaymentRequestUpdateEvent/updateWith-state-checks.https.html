@@ -1,0 +1,98 @@
+<!doctype html>
+<meta charset="utf8">
+<link rel="help" href="https://www.w3.org/TR/payment-request/#updatewith()-method">
+<title>updateWith() method - state machine checks</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="../resources/virtual-payment-handler.js"></script>
+<script>
+const validMethods = Object.freeze([{ supportedMethods: virtualPaymentMethod }]);
+const validAmount = Object.freeze({ currency: "USD", value: "5.00" });
+const validTotal = Object.freeze({
+  label: "label",
+  amount: validAmount,
+});
+const validShippingOption = Object.freeze({
+  id: "a-shipping-option",
+  label: "A shipping option",
+  amount: validAmount,
+  selected: true,
+});
+const validDetails = Object.freeze({
+  total: validTotal,
+  shippingOptions: [validShippingOption],
+});
+const validOptions = Object.freeze({
+  requestShipping: true,
+});
+const shippingAddress = Object.freeze({
+  country: "AF",
+  addressLine: ["1 wpt street"],
+  city: "Kabul",
+  postalCode: "1001",
+  recipient: "web platform test",
+});
+
+// Shows a request and has the user select a different shipping address.
+// `onEvent` runs while the shippingaddresschange event is dispatched.
+async function getPaymentPromises(t, onEvent = () => {}) {
+  await setUpVirtualPaymentHandler(t);
+  const request = new PaymentRequest(validMethods, validDetails, validOptions);
+  const eventPromise = new Promise(resolve => {
+    request.addEventListener("shippingaddresschange", event => {
+      onEvent(event);
+      resolve(event);
+    });
+  });
+  const [responsePromise] = await showWithActivation(request);
+  await whenShowing(t, responsePromise,
+                    () => test_driver.change_shipping_address(shippingAddress));
+  return { eventPromise, responsePromise };
+}
+
+promise_test(async t => {
+  const { eventPromise, responsePromise } = await getPaymentPromises(t);
+  const event = await eventPromise;
+  // We are going to abort the responsePromise, so we can ignore error.
+  responsePromise.catch(err => err);
+  // Set request.[[state]] to closed
+  await event.target.abort();
+  assert_throws_dom(
+    "InvalidStateError",
+    () => {
+      event.updateWith(validDetails);
+    },
+    "request.[[state]] is not interactive, must throw an InvalidStateError."
+  );
+  responsePromise.catch(err => err);
+}, `When updateWith() is called, if request.[[state]] is not "interactive", then throw an " InvalidStateError" DOMException.`);
+
+promise_test(async t => {
+  // We are going to put a promise into a pending state
+  // check that a second call to updateWith() throws,
+  // then resolve the pending promise below.
+  let resolver;
+  const pendingPromise = new Promise(resolve => {
+    resolver = resolve;
+  });
+  // Set request.[[updating]] to true. updateWith() has to be called while the
+  // event is dispatched; after that, [[waitForUpdate]] is true.
+  const { eventPromise, responsePromise } = await getPaymentPromises(
+      t, event => event.updateWith(pendingPromise));
+  const event = await eventPromise;
+  assert_throws_dom(
+    "InvalidStateError",
+    () => {
+      event.updateWith(validDetails);
+    },
+    "request.[[updating]] to true, must throw an InvalidStateError."
+  );
+  // We got the error we wanted, so let's resolve with valid details.
+  resolver(validDetails);
+  await pendingPromise;
+  await event.target.abort();
+  responsePromise.catch(err => err);
+}, `When updateWith() is called, If request.[[updating]] is true, then throw an "InvalidStateError" DOMException.`);
+</script>

@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Test for PaymentRequest.show() method</title>
+<link rel="help" href="https://w3c.github.io/browser-payment-api/#show-method">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="resources/virtual-payment-handler.js"></script>
+<iframe width="100%" id="iframe" src="resources/show-method-postmessage-iframe.html" allow="payment"></iframe>
+<script>
+"use strict";
+setup({
+  allow_uncaught_exception: true,
+});
+
+promise_test(async t => {
+  // The iframe constructs the request, so register the handler first.
+  await setUpVirtualPaymentHandler(t);
+  if (document.readyState !== "complete") {
+    await new Promise(resolve =>
+      window.addEventListener("load", resolve, { once: true }));
+  }
+  const { contentWindow: iframeWindow } = document.getElementById("iframe");
+  const expectedId = "pass123";
+  const promiseForResponse = new Promise(resolve => {
+    window.onmessage = ({ data: { requestId } }) => resolve(requestId);
+  });
+  const ops = { id: expectedId, request: "show-payment-request" };
+  // The user activation that the manual test's button click provided.
+  await test_driver.bless("show payment request in the iframe", async () => {
+    await Promise.resolve(); // next tick
+    iframeWindow.postMessage(ops, window.location.origin);
+  });
+  // The user pays.
+  await whenShowing(t, promiseForResponse,
+                    () => test_driver.accept_payment_request({ details: {} }));
+  const actualId = await promiseForResponse;
+  assert_equals(actualId, expectedId, "ids must match");
+}, "show() is triggered by user activation passed through postMessage() and a promise");
+</script>

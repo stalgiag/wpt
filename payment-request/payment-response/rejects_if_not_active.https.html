@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<meta charset=utf-8>
+<link rel="help" href="https://w3c.github.io/payment-request/#retry-method">
+<title>PaymentResponse retry() rejects if doc is not fully active</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="../resources/virtual-payment-handler.js"></script>
+<link rel="help" href="https://w3c.github.io/payment-request/#dom-paymentresponse-retry">
+<body>
+<script>
+const validMethods = Object.freeze([{ supportedMethods: virtualPaymentMethod }]);
+const validAmount = Object.freeze({
+  currency: "USD",
+  value: "5.00",
+});
+const validTotal = Object.freeze({
+  label: "Total due",
+  amount: validAmount,
+});
+const validDetails = Object.freeze({
+  total: validTotal,
+});
+
+// The manual test calls show() from the iframe's load handler, without user
+// activation. Here the iframe gets activation first, and the user pays.
+async function getLoadedPaymentResponse(t, iframe, url) {
+  await new Promise(resolve => {
+    iframe.addEventListener("load", resolve, { once: true });
+    iframe.src = url;
+  });
+  const { PaymentRequest } = iframe.contentWindow;
+  const request = new PaymentRequest(validMethods, validDetails);
+  const [showPromise] = await test_driver.bless(
+      "show payment request", () => [request.show()], iframe.contentWindow);
+  await whenShowing(t, showPromise,
+                    () => test_driver.accept_payment_request({ details: {} }));
+  return await showPromise;
+}
+
+function methodNotFullyActive(text, methodName, ...args) {
+  promise_test(async t => {
+    await setUpVirtualPaymentHandler(t);
+    const iframe = document.createElement("iframe");
+    iframe.allow = "payment";
+    document.body.appendChild(iframe);
+
+    // We first got to page1.html, grab a PaymentResponse instance.
+    const response = await getLoadedPaymentResponse(
+      t,
+      iframe,
+      "/payment-request/resources/page1.html"
+    );
+    // Save the DOMException of page1.html before navigating away.
+    const frameDOMException = iframe.contentWindow.DOMException;
+    // We navigate the iframe again, putting response's document into an inactive state.
+    await new Promise(resolve => {
+      iframe.addEventListener("load", resolve);
+      iframe.src = "/payment-request/resources/page2.html";
+    });
+    // Now, response's relevant global object's document is no longer active.
+    // So, promise needs to reject appropriately.
+    const promise = response[methodName](...args);
+    await promise_rejects_dom(
+      t,
+      "InvalidStateError",
+      frameDOMException,
+      promise,
+      "Inactive document, so must throw InvalidStateError"
+    );
+    // We are done, so clean up.
+    iframe.remove();
+  }, text);
+}
+
+function methodBecomesNotFullyActive(text, methodName, ...args) {
+  promise_test(async t => {
+    await setUpVirtualPaymentHandler(t);
+    const iframe = document.createElement("iframe");
+    iframe.allow = "payment";
+    document.body.appendChild(iframe);
+
+    // We first got to page1.html, grab a PaymentResponse instance.
+    const response = await getLoadedPaymentResponse(
+      t,
+      iframe,
+      "/payment-request/resources/page1.html"
+    );
+    // Save the DOMException of page1.html before navigating away.
+    const frameDOMException = iframe.contentWindow.DOMException;
+
+    // we get the promise from page1.html, while it's active!
+    const promise = response[methodName](...args);
+
+    // We navigate the iframe again, putting response's document into an inactive state.
+    await new Promise(resolve => {
+      iframe.addEventListener("load", resolve);
+      iframe.src = "/payment-request/resources/page2.html";
+    });
+
+    // Now, response's relevant global object's document is no longer active.
+    // So, promise needs to reject appropriately.
+    await promise_rejects_dom(
+      t,
+      "AbortError",
+      frameDOMException,
+      promise,
+      "Document became inactive, so must throw AbortError"
+    );
+    // We are done, so clean up.
+    iframe.remove();
+  }, text);
+}
+
+methodNotFullyActive(
+  "retry()'s retryPromise rejects if document is not fully active.",
+  "retry", {});
+methodBecomesNotFullyActive(
+  "retry()'s retryPromise rejects if the document becomes not fully active.",
+  "retry", {});
+methodNotFullyActive(
+  "complete()'s completePromise rejects if document is not fully active.",
+  "complete", "success");
+methodBecomesNotFullyActive(
+  "complete()'s completePromise rejects if the document becomes not fully active.",
+  "complete", "success");
+</script>

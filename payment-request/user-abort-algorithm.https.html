@@ -1,0 +1,41 @@
+<!doctype html>
+<meta charset="utf8">
+<link rel="help" href="https://w3c.github.io/payment-request/#user-aborts-the-payment-request-algorithm">
+<title>
+  User aborts the payment request algorithm.
+</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="resources/virtual-payment-handler.js"></script>
+<script>
+const validAmount = Object.freeze({
+  currency: "USD",
+  value: "1.0",
+});
+const validTotal = Object.freeze({
+  label: "Total due",
+  amount: validAmount,
+});
+const validMethods = Object.freeze([{ supportedMethods: virtualPaymentMethod }]);
+const validDetails = Object.freeze({
+  total: validTotal,
+});
+
+test(() => {
+  new PaymentRequest(validMethods, validDetails);
+}, "Can construct a payment request (smoke test).");
+
+promise_test(async t => {
+  await setUpVirtualPaymentHandler(t);
+  const request = new PaymentRequest(validMethods, validDetails);
+  const [showPromise] = await showWithActivation(request);
+  // The user aborts
+  await whenShowing(t, showPromise,
+                    () => test_driver.abort_payment_request());
+  await promise_rejects_dom(t, "AbortError", showPromise);
+  // [[state]] is now closed
+  await promise_rejects_dom(t, "InvalidStateError", request.show());
+}, "If the user aborts, the UA must run the user aborts the payment request algorithm.");
+</script>

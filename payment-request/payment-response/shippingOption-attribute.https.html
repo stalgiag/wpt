@@ -1,0 +1,69 @@
+<!doctype html>
+<meta charset="utf8">
+<link rel="help" href="https://w3c.github.io/payment-request/#dom-paymentresponse-shippingoption">
+<title>
+  PaymentResponse.prototype.shippingOption attribute
+</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="../resources/virtual-payment-handler.js"></script>
+<script src="automated-helpers.js"></script>
+<script>
+const accept = { details: {} };
+const shippingAddress = {
+  country: "AF",
+  addressLine: ["1 wpt street"],
+  city: "Kabul",
+  postalCode: "1001",
+  recipient: "web platform test",
+};
+
+// runAutomatedTest() with a shipping address, which a request that asks for
+// shipping needs before the user can pay. Same assertions.
+async function runShippingTest(t, options, expected = {}) {
+  const { request, response } = await getAcceptedPaymentRequestResponse(
+      t, options, undefined, accept, shippingAddress);
+  await response.complete();
+  assert_idl_attribute(
+    response,
+    "requestId",
+    "Expected requestId to be an IDL attribute."
+  );
+  assert_equals(response.requestId, request.id, `Expected ids to match`);
+  for (const [attribute, value] of Object.entries(expected)) {
+    assert_idl_attribute(
+      response,
+      attribute,
+      `Expected ${attribute} to be an IDL attribute.`
+    );
+    assert_equals(
+      response[attribute],
+      value,
+      `Expected response ${attribute} attribute to be ${value}`
+    );
+  }
+  assert_idl_attribute(response, "details");
+  assert_equals(typeof response.details, "object", "Expected an object");
+  // Testing that this does not throw:
+  response.toJSON();
+  assert_equals(
+    response.shippingOption,
+    "pass",
+    "request.shippingOption must be 'pass'"
+  );
+}
+
+promise_test(t => runAutomatedTest(t, undefined, { shippingOption: null }, accept),
+  "If the options is undefined, then shippingOption must be null.");
+
+promise_test(t => runAutomatedTest(t, { requestShipping: undefined }, { shippingOption: null }, accept),
+  "If the requestShipping member is missing, then shippingOption must be null.");
+
+promise_test(t => runAutomatedTest(t, { requestShipping: false }, { shippingOption: null }, accept),
+  "If the requestShipping member is false, then shippingOption must be null.");
+
+promise_test(t => runShippingTest(t, { requestShipping: true }, { shippingOption: "pass" }),
+  `If the requestShipping member is true, then shippingOption must be the id of the selected shipping option ("pass").`);
+</script>

@@ -1,0 +1,53 @@
+<!doctype html>
+<meta charset=utf-8>
+<title>Dispatching PaymentRequestUpdateEvent for "payerdetailschange"</title>
+<script src=/resources/testharness.js></script>
+<script src=/resources/testharnessreport.js></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="../resources/virtual-payment-handler.js"></script>
+<script src="automated-helpers.js"></script>
+<script>
+const accept = { details: {}, payerName: "web platform test" };
+
+promise_test(async t => {
+  const { response } = await getAcceptedPaymentRequestResponse(
+      t, { requestPayerName: true }, undefined, accept);
+  const eventPromise = new Promise((resolve, reject) => {
+    response.addEventListener(
+      "payerdetailchange",
+      ev => {
+        // Forces updateWith() to be run in the next event loop tick so that
+        // [[waitForUpdate]] is already true when it runs.
+        t.step_timeout(() => {
+          try {
+            ev.updateWith({});
+            resolve(); // This is bad.
+          } catch (err) {
+            reject(err); // this is good.
+          }
+        });
+      },
+      { once: true }
+    );
+  });
+
+  const retryPromise = response.retry({
+    payer: { name: "Change me!" },
+  });
+  // Handle the rejection before the event can fire, so it is never unhandled.
+  const eventRejected = promise_rejects_dom(
+    t,
+    "InvalidStateError",
+    eventPromise,
+    "The event loop already spun, so [[waitForUpdate]] is now true"
+  );
+  // The user changes the payer's name, then pays again.
+  await whenShowing(t, retryPromise,
+                    () => test_driver.change_payer_detail({ payerName: "pass" }));
+  await eventRejected;
+  await test_driver.accept_payment_request({ details: {} });
+  await retryPromise;
+  await response.complete("success");
+}, "updateWith() must be called immediately, otherwise must throw an InvalidStateError.");
+</script>

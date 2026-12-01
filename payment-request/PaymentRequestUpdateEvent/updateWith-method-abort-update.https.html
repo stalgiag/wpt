@@ -1,0 +1,249 @@
+<!doctype html>
+<meta charset="utf8">
+<link rel="help" href="https://w3c.github.io/payment-request/#dfn-abort-the-update">
+<title>
+  updateWith() method - "abort the update"
+</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="../resources/virtual-payment-handler.js"></script>
+<script>
+// PaymentMethod
+const validMethod = Object.freeze({
+  supportedMethods: "valid-but-wont-ever-match",
+});
+
+const validMethodVirtual = Object.freeze({
+  supportedMethods: virtualPaymentMethod,
+});
+
+// Methods
+const validMethods = Object.freeze([validMethodVirtual, validMethod]);
+
+// Amounts
+const validAmount = Object.freeze({
+  currency: "USD",
+  value: "1.00",
+});
+
+const invalidAmount = Object.freeze({
+  currency: "¡INVALID!",
+  value: "A1.0",
+});
+
+const negativeAmount = Object.freeze({
+  currency: "USD",
+  value: "-1.00",
+});
+
+// Totals
+const validTotal = Object.freeze({
+  label: "Valid Total",
+  amount: validAmount,
+});
+
+const invalidTotal = Object.freeze({
+  label: "Invalid Total",
+  amount: invalidAmount,
+});
+
+const invalidNegativeTotal = Object.freeze({
+  label: "Invalid negative total",
+  amount: negativeAmount,
+});
+
+// PaymentDetailsInit
+const validDetails = Object.freeze({
+  total: validTotal,
+});
+
+const invalidDetailsNegativeTotal = Object.freeze({
+  total: invalidNegativeTotal,
+});
+
+// PaymentOptions
+const validOptions = Object.freeze({
+  requestShipping: true,
+});
+
+// PaymentItem
+const validPaymentItem = Object.freeze({
+  amount: validAmount,
+  label: "Valid payment item",
+});
+
+const invalidPaymentItem = Object.freeze({
+  amount: invalidAmount,
+  label: "Invalid payment item",
+});
+
+// PaymentItem
+const validPaymentItems = Object.freeze([validPaymentItem]);
+const invalidPaymentItems = Object.freeze([invalidPaymentItem]);
+
+// PaymentShippingOption
+const invalidShippingOption = Object.freeze({
+  id: "abc",
+  label: "Invalid shipping option",
+  amount: invalidAmount,
+  selected: true,
+});
+
+// PaymentShippingOptions
+const validShippingOption = Object.freeze({
+  id: "abc",
+  label: "valid shipping option",
+  amount: validAmount,
+});
+
+const validShippingOptions = Object.freeze([validShippingOption]);
+const invalidShippingOptions = Object.freeze([invalidShippingOption]);
+
+// PaymentDetailsModifier
+const validModifier = Object.freeze({
+  additionalDisplayItems: validPaymentItems,
+  supportedMethods: "valid-but-wont-ever-match",
+  total: validTotal,
+});
+
+// The manual test's modifiers below are for basic-card; these are for the
+// method in use.
+const modifierWithInvalidDisplayItems = Object.freeze({
+  additionalDisplayItems: invalidPaymentItems,
+  supportedMethods: virtualPaymentMethod,
+  total: validTotal,
+});
+
+const modifierWithValidDisplayItems = Object.freeze({
+  additionalDisplayItems: validPaymentItems,
+  supportedMethods: virtualPaymentMethod,
+  total: validTotal,
+});
+
+const modifierWithInvalidTotal = Object.freeze({
+  additionalDisplayItems: validPaymentItems,
+  supportedMethods: virtualPaymentMethod,
+  total: invalidTotal,
+});
+
+const recursiveData = {};
+recursiveData.foo = recursiveData;
+Object.freeze(recursiveData);
+
+const modifierWithRecursiveData = Object.freeze({
+  supportedMethods: virtualPaymentMethod,
+  total: validTotal,
+  data: recursiveData,
+});
+
+const shippingAddress = Object.freeze({
+  country: "AF",
+  addressLine: ["1 wpt street"],
+  city: "Kabul",
+  postalCode: "1001",
+  recipient: "web platform test",
+});
+
+// `badDetails` may be a function that returns the details, so that a
+// rejected promise is created only when the page updates with it.
+function testBadUpdate(testName, badDetails, expectedError, errorCode) {
+  promise_test(async t => {
+    await setUpVirtualPaymentHandler(t);
+    const request = new PaymentRequest(
+      validMethods,
+      validDetails,
+      validOptions
+    );
+    request.onshippingaddresschange = event => {
+      event.updateWith(
+          typeof badDetails == "function" ? badDetails() : badDetails);
+    };
+    // First we check the bad update.
+    const [acceptPromise] = await showWithActivation(request);
+    await whenShowing(t, acceptPromise,
+                      () => test_driver.change_shipping_address(shippingAddress));
+    let test_func;
+    if (typeof expectedError == "function") {
+      test_func = promise_rejects_js;
+    } else {
+      test_func = promise_rejects_dom;
+    }
+    await test_func(
+      t,
+      expectedError,
+      acceptPromise,
+      "badDetails must cause acceptPromise to reject with expectedError"
+    );
+    // The request [[state]] is now "closed", so let's check for InvalidStateError
+    await promise_rejects_dom(
+      t,
+      "InvalidStateError",
+      request.show(),
+      "show() must reject with InvalidStateError"
+    );
+  }, testName);
+}
+
+testBadUpdate(
+  `Rejection of detailsPromise must abort the update with an "AbortError" DOMException.`,
+  () => Promise.reject(new SyntaxError('test')),
+  'AbortError');
+
+testBadUpdate(
+  "Total in the update is a string, so converting to IDL must abort the update with a TypeError.",
+  { total: `this will cause a TypeError!` },
+  TypeError);
+
+testBadUpdate(
+  "Total is recursive, so converting to IDL must abort the update with a TypeError.",
+  { total: recursiveData },
+  TypeError);
+
+testBadUpdate(
+  "Updating with a negative total results in a TypeError.",
+  invalidDetailsNegativeTotal,
+  TypeError);
+
+testBadUpdate(
+  "Updating with a displayItem with an invalid currency results in RangeError.",
+  Object.assign({}, validDetails, { displayItems: invalidPaymentItems }),
+  RangeError);
+
+testBadUpdate(
+  "Updating with duplicate shippingOptions (same IDs) results in a TypeError.",
+  Object.assign({}, validDetails, {
+    shippingOptions: [validShippingOption, validShippingOption],
+  }),
+  TypeError);
+
+testBadUpdate(
+  "Updating with a shippingOption with an invalid currency value results in a RangError.",
+  Object.assign({}, validDetails, { shippingOptions: invalidShippingOptions }),
+  RangeError);
+
+// validModifier is there as to avoid false positives - it should just get ignored
+testBadUpdate(
+  "Must throw a RangeError when a modifier's total item has an invalid currency.",
+  Object.assign({}, validDetails, {
+    modifiers: [ modifierWithInvalidTotal, validModifier ],
+  }),
+  RangeError);
+
+// validModifier is there as to avoid false positives - it should just get ignored
+testBadUpdate(
+  "Must throw a RangeError when a modifier display item has an invalid currency.",
+  Object.assign({}, validDetails, {
+    modifiers: [ modifierWithInvalidDisplayItems, validModifier ],
+  }),
+  RangeError);
+
+// validModifier is there as to avoid false positives - it should just get ignored
+testBadUpdate(
+  "Must throw as Modifier has a recursive dictionary.",
+  Object.assign({}, validDetails, {
+    modifiers: [ modifierWithRecursiveData, validModifier ],
+  }),
+  TypeError);
+</script>

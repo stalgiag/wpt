@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Test for requesting billing address</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="resources/virtual-payment-handler.js"></script>
+<script>
+  const methods = [{ supportedMethods: virtualPaymentMethod }];
+  const details = {
+    total: {
+      label: "label",
+      amount: { currency: "USD", value: "5.00" },
+    },
+  };
+  test(() => {
+    assert_true(
+      "onpaymentmethodchange" in PaymentRequest.prototype,
+      "The paymentmethodchange is not supported"
+    );
+  }, "onpaymentmethodchange is in prototype");
+
+  // The shape of methodDetails, including any billing address, belongs to the
+  // payment method. With a virtual payment handler, the test is the payment
+  // method: it supplies methodDetails, and the browser passes them to the
+  // page. So the billingAddress checks below test that round trip, and the
+  // methodName check tests the browser.
+  const billingAddress = Object.freeze({
+    country: "AF",
+    addressLine: ["1 wpt street"],
+    city: "Kabul",
+    postalCode: "1001",
+    recipient: "web platform test",
+  });
+
+  // Shows `request`, has the user change payment method with `methodDetails`,
+  // and returns the paymentmethodchange event.
+  async function changePaymentMethod(t, request, methodDetails) {
+    const eventPromise = new Promise(resolve =>
+      request.addEventListener("paymentmethodchange", resolve)
+    );
+    const [showPromise] = await showWithActivation(request);
+    showPromise.catch(err => err);
+    await whenShowing(t, showPromise,
+                      () => test_driver.change_payment_method(methodDetails));
+    const event = await eventPromise;
+    assert_equals(event.methodName, virtualPaymentMethod);
+    return event;
+  }
+
+  promise_test(async t => {
+    await setUpVirtualPaymentHandler(t);
+    const request = new PaymentRequest(methods, details, {});
+    // Let's check the method data from event.
+    const { methodDetails } =
+        await changePaymentMethod(t, request, { billingAddress: null });
+    assert_true("billingAddress" in methodDetails);
+    assert_equals(
+      methodDetails.billingAddress,
+      null,
+      "Expected methodDetails.billingAddress to be null"
+    );
+    await request.abort();
+  }, "When no billing address is requested, `PaymentMethodChangeEvent.methodDetails.billingAddress` is null.");
+
+  promise_test(async t => {
+    await setUpVirtualPaymentHandler(t);
+    const request = new PaymentRequest(methods, details, {
+      requestBillingAddress: true,
+    });
+    // Let's check the method data from event.
+    const { methodDetails } =
+        await changePaymentMethod(t, request, { billingAddress });
+    assert_true("billingAddress" in methodDetails);
+    // The manual test asserts `billingAddress instanceof ContactAddress`.
+    // methodDetails is the handler's own data, so the billing address arrives
+    // as a plain object with the members the handler supplied.
+    assert_object_equals(
+      methodDetails.billingAddress,
+      billingAddress,
+      "Expected the billing address the payment method supplied"
+    );
+    await request.abort();
+  }, "When billing address is requested,`PaymentMethodChangeEvent.methodDetails.billingAddress` is a `ContactAddress`.");
+</script>

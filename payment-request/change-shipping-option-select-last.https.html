@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Test for PaymentDetailsBase's shippingOptions member</title>
+<link rel="help" href="https://w3c.github.io/payment-request/#dom-paymentdetailsbase-shippingoptions">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="resources/virtual-payment-handler.js"></script>
+<script>
+const validMethods = Object.freeze([{ supportedMethods: virtualPaymentMethod }]);
+const validAmount = Object.freeze({ currency: "USD", value: "5.00" });
+const validTotal = Object.freeze({
+  label: "label",
+  amount: validAmount,
+});
+const validDetails = Object.freeze({ total: validTotal });
+
+const validShippingOption1 = Object.freeze({
+  id: "fail-if-selected-1",
+  label: "FAIL if selected 1",
+  amount: validAmount,
+  selected: true,
+});
+
+const validShippingOption2 = Object.freeze({
+  id: "fail-if-selected-2",
+  label: "FAIL if selected 2",
+  amount: validAmount,
+  selected: false,
+});
+
+const validShippingOption3 = Object.freeze({
+  id: "pass-if-selected",
+  label: "THIS MUST BE AUTOMATICALLY SELECTED",
+  amount: validAmount,
+  selected: true,
+});
+
+const shippingAddress = Object.freeze({
+  country: "AF",
+  addressLine: ["1 wpt street"],
+  city: "Kabul",
+  postalCode: "1001",
+  recipient: "web platform test",
+});
+
+promise_test(async t => {
+  await setUpVirtualPaymentHandler(t);
+  const detailsWithShippingOptions = {
+    ...validDetails,
+    shippingOptions: [
+      validShippingOption1,
+      validShippingOption2,
+      validShippingOption3,
+    ],
+  };
+  const request = new PaymentRequest(
+    validMethods,
+    detailsWithShippingOptions,
+    { requestShipping: true }
+  );
+  assert_equals(
+    request.shippingOption,
+    "pass-if-selected",
+    "Must be 'pass-if-selected', as the selected member is true"
+  );
+  request.onshippingoptionchange = () => {
+    assert_unreached("onshippingoptionchange fired unexpectedly");
+  };
+  const addressChanged = new Promise(resolve => {
+    request.addEventListener("shippingaddresschange", resolve);
+  });
+  const [showPromise] = await showWithActivation(request);
+  // The user provides a shipping address, which paying requires, then pays.
+  await whenShowing(t, showPromise,
+                    () => test_driver.change_shipping_address(shippingAddress));
+  await addressChanged;
+  await test_driver.accept_payment_request({ details: {} });
+  const response = await showPromise;
+  assert_equals(response.shippingOption, "pass-if-selected");
+  response.complete();
+}, "When default shipping option is pre-selected, must not fire onshippingoptionchange and PaymentResponse must reflect the pre-selected option.");
+</script>

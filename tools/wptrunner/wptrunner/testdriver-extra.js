@@ -717,9 +717,12 @@
     };
 
     window.test_driver_internal.accept_payment_request = function(params, context = null) {
-        const {details, payerName, payerEmail, payerPhone} = params;
+        // Members that are not given are left out, since BiDi would pass
+        // them on as undefined.
+        const keys = ["details", "payerName", "payerEmail", "payerPhone"];
         return create_context_action("accept_payment_request", context,
-                                     {details, payerName, payerEmail, payerPhone});
+                                     Object.fromEntries(keys.filter(key => params[key] !== undefined)
+                                                            .map(key => [key, params[key]])));
     };
 
     window.test_driver_internal.abort_payment_request = function(context = null) {
@@ -739,9 +742,12 @@
     };
 
     window.test_driver_internal.change_payer_detail = function(params, context = null) {
-        const {payerName, payerEmail, payerPhone} = params;
+        // Members that are not given are left out, since BiDi would pass
+        // them on as undefined.
+        const keys = ["payerName", "payerEmail", "payerPhone"];
         return create_context_action("change_payer_detail", context,
-                                     {payerName, payerEmail, payerPhone});
+                                     Object.fromEntries(keys.filter(key => params[key] !== undefined)
+                                                            .map(key => [key, params[key]])));
     };
 
     window.test_driver_internal.get_payment_request_details = function(context = null) {

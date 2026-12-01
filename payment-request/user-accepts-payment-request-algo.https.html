@@ -1,0 +1,208 @@
+<!doctype html>
+<meta charset="utf8">
+<link rel="help" href="https://w3c.github.io/payment-request/#user-accepts-the-payment-request-algorithm">
+<title>
+  User accepts the payment request algorithm
+</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="resources/virtual-payment-handler.js"></script>
+<script>
+const methods = Object.freeze([{ supportedMethods: virtualPaymentMethod }]);
+const validAmount = Object.freeze({
+  currency: "USD",
+  value: "5.00",
+});
+const shippingOptions = [
+  Object.freeze({
+    id: "option1",
+    label: "Option 1",
+    amount: validAmount,
+    selected: false,
+  }),
+  Object.freeze({
+    id: "option 2",
+    label: "Option 2",
+    amount: validAmount,
+    selected: true,
+  }),
+];
+
+const detailsNoShippingOptions = Object.freeze({
+  total: {
+    label: "Total due",
+    amount: validAmount,
+  },
+});
+
+const detailsWithShippingOptions = Object.assign({}, detailsNoShippingOptions, {
+  shippingOptions,
+});
+
+const optionsRequestNothing = Object.freeze({
+  requestShipping: false,
+  requestPayerEmail: false,
+  requestPayerName: false,
+  requestPayerPhone: false,
+});
+
+const optionsRequestEverything = Object.freeze({
+  requestShipping: true,
+  requestPayerEmail: true,
+  requestPayerName: true,
+  requestPayerPhone: true,
+});
+
+// The user provides every payer detail, whether or not it is requested.
+const accept = Object.freeze({
+  details: {},
+  payerEmail: "wpt@w3.org",
+  payerName: "web platform test",
+  payerPhone: "+12345678910",
+});
+
+const shippingAddress = Object.freeze({
+  country: "AF",
+  addressLine: ["1 wpt street"],
+  city: "Kabul",
+  postalCode: "1001",
+  recipient: "web platform test",
+});
+
+test(() => {
+  // smoke test
+  new PaymentRequest(methods, detailsNoShippingOptions);
+}, "Must be able to construct a payment request (smoke test)");
+
+function testAcceptRequestAlgorithm(
+  testName,
+  details,
+  options = {},
+  expectedResponse = {}
+) {
+  promise_test(async t => {
+    await setUpVirtualPaymentHandler(t);
+    const request = new PaymentRequest(methods, details, options);
+    const addressChanged = new Promise(resolve => {
+      request.addEventListener("shippingaddresschange", resolve);
+    });
+    const [showPromise] = await showWithActivation(request);
+    if (options.requestShipping) {
+      await whenShowing(t, showPromise,
+                        () => test_driver.change_shipping_address(shippingAddress));
+      await addressChanged;
+    }
+    await whenShowing(t, showPromise,
+                      () => test_driver.accept_payment_request(accept));
+    const response = await showPromise;
+    assert_true(
+      response instanceof PaymentResponse,
+      "Expected an instance of PaymentResponse."
+    );
+    // Response [[calledComplete]] is false, so this shouldn't throw
+    await response.complete("success");
+    // For good measure, test that subsequent complete()
+    for (const state of [undefined, "success", "fail", "unknown"]) {
+      await promise_rejects_dom(
+        t,
+        "InvalidStateError",
+        response.complete(state),
+        "Response [[calledComplete]] is true, so InvalidStateError"
+      );
+    }
+    assert_equals(
+      request.id,
+      response.requestId,
+      "Request and response ids must match."
+    );
+    assert_true(response.details instanceof Object, "Expected an object");
+    assert_equals(
+      response.shippingAddress,
+      request.shippingAddress,
+      "Request and response must reference same shippingAddress (or both null)."
+    );
+    assert_equals(
+      response.shippingOption,
+      request.shippingOption,
+      "Request and response must be the same value (or both null)."
+    );
+    if (options.requestShipping === true) {
+      assert_true(
+        response.shippingAddress instanceof ContactAddress,
+        "Expected an instance of ContactAddress."
+      );
+    }
+    const expected = {
+      methodName: virtualPaymentMethod,
+      payerEmail: options.requestPayerEmail
+        ? expectedResponse.payerEmail
+        : null,
+      payerName: options.requestPayerName ? expectedResponse.payerName : null,
+      payerPhone: options.requestPayerPhone
+        ? expectedResponse.payerPhone
+        : null,
+    };
+    for (const [attr, expectedValue] of Object.entries(expected)) {
+      assert_equals(
+        response[attr],
+        expectedValue,
+        `response.${attr} must be ${expectedValue}`
+      );
+    }
+    await promise_rejects_dom(
+      t,
+      "InvalidStateError",
+      request.show(),
+      "Request [[state]] is closed, so InvalidStateError"
+    );
+  }, testName);
+}
+
+{
+  const detailsWithId = Object.assign({}, detailsNoShippingOptions, { id: 'pass' });
+  testAcceptRequestAlgorithm(
+    "User accepts payment request, but not shipping is requested.",
+    detailsWithId, optionsRequestNothing);
+}
+{
+  const requestShipping = Object.assign({}, optionsRequestNothing, {requestShipping: true});
+  const expectedValues = { shippingOption: 'option 2' };
+  testAcceptRequestAlgorithm(
+    "User accepts payment request, merchant requests shipping.",
+    detailsWithShippingOptions, requestShipping, expectedValues);
+}
+{
+  const requestPayerEmail = Object.assign({}, optionsRequestNothing, {requestPayerEmail: true});
+  const expectValues = { payerEmail: 'wpt@w3.org' };
+  testAcceptRequestAlgorithm(
+    "User accepts payment request, merchant requests email.",
+    detailsNoShippingOptions, requestPayerEmail, expectValues);
+}
+{
+  const requestPayerPhone = Object.assign({}, optionsRequestNothing, {requestPayerPhone: true});
+  const expectValues = { payerPhone: '+12345678910' };
+  testAcceptRequestAlgorithm(
+    "User accepts payment request, merchant requests phone.",
+    detailsNoShippingOptions, requestPayerPhone, expectValues);
+}
+{
+  const requestPayerName = Object.assign({}, optionsRequestNothing, {requestPayerName: true});
+  const expectValues = { payerName: 'web platform test' };
+  testAcceptRequestAlgorithm(
+    "User accepts payment request, merchant requests payer's name.",
+    detailsNoShippingOptions, requestPayerName, expectValues);
+}
+{
+  const expectValues = {
+    payerEmail: 'wpt@w3.org',
+    payerName: 'web platform test',
+    payerPhone: '+12345678910',
+    shippingOption: 'option 2',
+  };
+  testAcceptRequestAlgorithm(
+    "User accepts payment request, merchant requests everything.",
+    detailsWithShippingOptions, optionsRequestEverything, expectValues);
+}
+</script>

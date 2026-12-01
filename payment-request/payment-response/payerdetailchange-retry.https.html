@@ -1,0 +1,66 @@
+<!doctype html>
+<meta charset=utf-8>
+<title>PaymentResponse.prototype.onpayerdetailchange attribute</title>
+<script src=/resources/testharness.js></script>
+<script src=/resources/testharnessreport.js></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="../resources/virtual-payment-handler.js"></script>
+<script src="automated-helpers.js"></script>
+<script>
+const accept = {
+  details: {},
+  payerName: "web platform test",
+  payerEmail: "wpt@w3.org",
+  payerPhone: "+12345678910",
+};
+
+function runTest(testName, options, error, change, expected) {
+  promise_test(async t => {
+    const { response } =
+        await getAcceptedPaymentRequestResponse(t, options, undefined, accept);
+    const eventPromise = new Promise(resolve => {
+      response.addEventListener("payerdetailchange", resolve);
+    });
+    const retryPromise = response.retry({ error });
+    await whenShowing(t, retryPromise,
+                      () => test_driver.change_payer_detail(change));
+    const event = await eventPromise;
+    // Pay again, with the changed payer details.
+    await test_driver.accept_payment_request({ details: {} });
+    await retryPromise;
+    assert_true(event instanceof PaymentRequestUpdateEvent);
+    for([prop, value] of Object.entries(expected)){
+      if (prop === 'payerPhone') {
+        // |payerPhone| may optionally adhere to E164 structure, which does not
+        // contain formatting, e.g. +180000000 instead of +1-800-000-0000.
+        // Strip out the formatting in case the user agent implements E164.
+        // https://w3c.github.io/payment-request/#addressinit-dictionary
+        value = value.replace(/[-\(\) ]/g, '');
+      }
+      assert_equals(response[prop], value);
+    }
+    await response.complete("success");
+  }, testName);
+}
+
+runTest("PaymentRequestUpdateEvent is dispatched when payer name changes.",
+        { requestPayerName: true },
+        `Change payer's name to "pass".`,
+        { payerName: "pass" },
+        { payerName: "pass" });
+
+runTest("PaymentRequestUpdateEvent is dispatched when payer email changes.",
+        { requestPayerEmail: true },
+        `Change payer's email to "pass@pass.pass".`,
+        { payerEmail: "pass@pass.pass" },
+        { payerEmail: "pass@pass.pass" });
+
+// The manual test asks for "+1-800-000-0000" and strips the formatting from
+// the expected value; the user enters it unformatted here.
+runTest("PaymentRequestUpdateEvent is dispatched when payer phone changes.",
+        { requestPayerPhone: true },
+        `Change payer's phone to "+1-800-000-0000".`,
+        { payerPhone: "+18000000000" },
+        { payerPhone: "+18000000000" });
+</script>

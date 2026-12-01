@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Test for PaymentRequest.show(optional promise) method</title>
+<link rel="help" href="https://w3c.github.io/browser-payment-api/#show-method">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="resources/virtual-payment-handler.js"></script>
+<script>
+"use strict";
+setup({
+  allow_uncaught_exception: true,
+});
+
+// DATA USED BY TESTS
+// PaymentMethods
+const validMethods = Object.freeze([
+  {
+    supportedMethods: virtualPaymentMethod,
+  },
+]);
+
+// Amounts
+const failAmount = Object.freeze({
+  currency: "USD",
+  value: "1.00",
+});
+const passAmount = Object.freeze({
+  currency: "CAD",
+  value: "50.00",
+});
+const neutralAmount = Object.freeze({
+  currency: "AUD",
+  value: "0.00",
+});
+
+// Labels
+const failLabel = "💥 TEST HAS FAILED 💥";
+const passLabel = "✅ TEST HAS PASSED ✅";
+const neutralLabel = "Ignore this label";
+// Totals
+const failTotal = Object.freeze({
+  label: failLabel,
+  amount: failAmount,
+});
+const passTotal = Object.freeze({
+  label: passLabel,
+  amount: passAmount,
+});
+const neutralTotal = Object.freeze({
+  label: neutralLabel,
+  amount: passAmount,
+});
+
+// PaymentItem
+const failPaymentItem = Object.freeze({
+  amount: failAmount,
+  label: failLabel,
+});
+const failPaymentItems = Object.freeze([failPaymentItem]);
+
+const passPaymentItem = Object.freeze({
+  amount: passAmount,
+  label: passLabel,
+});
+const passPaymentItems = Object.freeze([passPaymentItem]);
+
+// PaymentShippingOptions
+const failShippingOption = Object.freeze({
+  id: "fail",
+  label: failLabel,
+  amount: failAmount,
+});
+const failShippingOptions = Object.freeze([failShippingOption]);
+
+const neutralShippingOption = Object.freeze({
+  id: "neutral",
+  label: neutralLabel,
+  amount: neutralAmount,
+});
+
+const updatedShippingOption1 = Object.freeze({
+  id: "updated-1",
+  label: `${passLabel} - option 1`,
+  amount: passAmount,
+});
+const updatedShippingOption2 = Object.freeze({
+  id: "updated-2",
+  label: `${passLabel} - option 2 (MUST BE SELECTED!)`,
+  amount: passAmount,
+  selected: true,
+});
+const passShippingOptions = Object.freeze([
+  updatedShippingOption1,
+  updatedShippingOption2,
+]);
+
+// Modifiers
+// create a modifier objects for each validMethods
+// and single additional display item
+const failModifiers = validMethods.map(modifier => {
+  const label = `${failLabel} - (${modifier.supportedMethods})`;
+  return {
+    ...modifier,
+    total: {
+      ...failTotal,
+      label,
+    },
+    additionalDisplayItems: [
+      {
+        ...failPaymentItem,
+        label,
+      },
+    ],
+  };
+});
+// Updates the total for each, and changes the additionalDisplayItems
+const passModifiers = failModifiers.map(modifier => {
+  const label = `${passLabel} - (${modifier.supportedMethods})`;
+  return {
+    ...modifier,
+    total: {
+      ...passTotal,
+      label,
+    },
+    additionalDisplayItems: [
+      {
+        ...passPaymentItem,
+        label,
+      },
+    ],
+  };
+});
+
+// PaymentDetailsInit
+const failDetails = Object.freeze({
+  displayItems: failPaymentItems,
+  id: "this cannot be changed",
+  modifiers: failModifiers,
+  shippingOptions: failShippingOptions,
+  total: failTotal,
+});
+
+const neutralDetails = Object.freeze({
+  displayItems: [],
+  modifiers: [],
+  shippingOptions: [neutralShippingOption],
+  total: neutralTotal,
+});
+
+// Calls request.show(detailsPromise) with user activation. Resolves with
+// [acceptPromise], wrapped so that awaiting this does not wait for show().
+function showWithDetailsPromise(request, detailsPromise) {
+  return test_driver.bless("show payment request",
+                           () => [request.show(detailsPromise)]);
+}
+
+function assert_item(item, label, currency, value) {
+  assert_equals(item.label, label, "label");
+  assert_equals(item.amount.currency, currency, "currency");
+  assert_equals(item.amount.value, value, "value");
+}
+
+promise_test(async t => {
+  await setUpVirtualPaymentHandler(t);
+  const request = new PaymentRequest(validMethods, failDetails);
+  const [acceptPromise] = await showWithDetailsPromise(request, {
+    total: "This throws a TypeError",
+  });
+  await promise_rejects_js(
+    t,
+    TypeError,
+    acceptPromise,
+    "expected TypeError"
+  );
+}, "smoke test - checks if the optional details are supported on show() method");
+
+// Shows the request with `details` as the resolution of show()'s
+// detailsPromise. If `check` is given, it is called with the request's details
+// once the sheet is up, in place of the tester looking at the sheet. The user
+// then aborts.
+function runUpdateDetailsAlgorithm(
+  testAssertion,
+  details,
+  check,
+  options = {
+    requestShipping: true,
+  },
+  initialDetails = failDetails,
+) {
+  promise_test(async t => {
+    await setUpVirtualPaymentHandler(t);
+    const request = new PaymentRequest(validMethods, initialDetails, options);
+    const detailsPromise = Promise.resolve(details);
+    const [acceptPromise] = await showWithDetailsPromise(request, detailsPromise);
+    assert_equals(request.id, "this cannot be changed", "id must never change.");
+    let shownDetails;
+    if (check) {
+      shownDetails = await whenShowing(
+          t, acceptPromise, () => test_driver.get_payment_request_details());
+      await test_driver.abort_payment_request();
+    } else {
+      try {
+        await whenShowing(t, acceptPromise,
+                          () => test_driver.abort_payment_request());
+      } catch (err) {
+        // The request closed before it could be aborted; the assertion below
+        // checks how.
+      }
+    }
+    await promise_rejects_dom(
+      t,
+      "AbortError",
+      acceptPromise,
+      "expected AbortError"
+    );
+    if (check) {
+      check(shownDetails);
+    }
+  }, testAssertion);
+}
+
+{
+  const details = {
+    ...neutralDetails,
+    id: 'fail',
+  };
+  runUpdateDetailsAlgorithm(
+    "When the payment sheet is shown, the provided `id` must have no effect on the payment request.",
+    details,
+    shown => assert_equals(shown.id, "this cannot be changed"));
+}
+{
+  const details = {
+    ...neutralDetails,
+    total: passTotal
+  };
+  runUpdateDetailsAlgorithm(
+    `When the payment sheet is shown, the total must be CAD$50 with the label "✅ TEST HAS PASSED ✅".`,
+    details,
+    shown => assert_item(shown.total, passLabel, "CAD", "50.00"));
+}
+{
+  const details = {
+    ...neutralDetails,
+    displayItems: passPaymentItems,
+  };
+  runUpdateDetailsAlgorithm(
+    `When the payment sheet is shown, there must be a one display item with a value of CAD$50 with the label "✅ TEST HAS PASSED ✅".`,
+    details,
+    shown => {
+      assert_equals(shown.displayItems.length, 1);
+      assert_item(shown.displayItems[0], passLabel, "CAD", "50.00");
+    });
+}
+{
+  const auItem = {
+    ...passPaymentItem,
+    amount: { value: '40', currency: 'AUD'},
+    pending: true
+  }
+  const details = {
+    ...neutralDetails,
+    displayItems: passPaymentItems.concat(auItem),
+  };
+  runUpdateDetailsAlgorithm(
+    "When the payment sheet is shown, there must be two display items: One with a value of CAD$50, another with value AUD$40 that is pending.",
+    details,
+    shown => {
+      assert_equals(shown.displayItems.length, 2);
+      assert_item(shown.displayItems[0], passLabel, "CAD", "50.00");
+      assert_item(shown.displayItems[1], passLabel, "AUD", "40");
+      assert_true(shown.displayItems[1].pending, "pending");
+    });
+}
+{
+  const details = {
+    ...neutralDetails,
+    shippingOptions: [updatedShippingOption1],
+  };
+  runUpdateDetailsAlgorithm(
+    "When the payment sheet is shown, there must be a one shipping option with a value of CAD$50.",
+    details,
+    shown => {
+      assert_equals(shown.shippingOptions.length, 1);
+      assert_equals(shown.shippingOptions[0].id, "updated-1");
+      assert_equals(shown.shippingOptions[0].amount.currency, "CAD");
+      assert_equals(shown.shippingOptions[0].amount.value, "50.00");
+    });
+}
+{
+  const details = {
+    ...neutralDetails,
+    shippingOptions: passShippingOptions,
+  };
+  // The manual test's description says the second option is AUD$40; its data,
+  // which this checks, makes both CAD$50.
+  runUpdateDetailsAlgorithm(
+    "When the payment sheet is shown, there must be two shipping options: One with a value of CAD$50, another with value AUD$40 that is selected.",
+    details,
+    shown => {
+      assert_array_equals(shown.shippingOptions.map(o => o.id),
+                          ["updated-1", "updated-2"]);
+      assert_array_equals(shown.shippingOptions.map(o => o.selected),
+                          [false, true]);
+    });
+}
+{
+  const details = {
+    ...neutralDetails,
+    modifiers: passModifiers,
+  };
+  runUpdateDetailsAlgorithm(
+    "When the payment sheet is shown, the total should be CAD$50.",
+    details,
+    shown => {
+      assert_equals(shown.modifiers.length, 1);
+      assert_equals(shown.modifiers[0].supportedMethods, virtualPaymentMethod);
+      assert_item(shown.modifiers[0].total,
+                  `${passLabel} - (${virtualPaymentMethod})`, "CAD", "50.00");
+    });
+}
+// The request's details do not hold `error`, so the next two are not checked
+// beyond the abort.
+{
+  const details = {
+    ...neutralDetails,
+    shippingOptions: [],
+    error: passLabel,
+  };
+  runUpdateDetailsAlgorithm(
+    `When the payment sheet is shown, the string "✅ TEST HAS PASSED ✅" should be shown somewhere in the user interface. Alternatively, the payment sheet must indicate to the end user that it's not possible to ship their order.`,
+    details);
+}
+{
+  const details = {
+    ...neutralDetails,
+    error: failLabel,
+  };
+  runUpdateDetailsAlgorithm(
+    "When the payment sheet is shown, there should not be any errors shown.",
+    details, undefined, {requestShipping: false});
+}
+{
+  const initialDetails = {total: passTotal, id: 'this cannot be changed'};
+  const updatedDetails = {};
+  runUpdateDetailsAlgorithm(
+    `Resolving the show promise with empty details will preserve the details from the constructor. When the payment sheet is shown, the string "✅ TEST HAS PASSED ✅" should be shown.`,
+    updatedDetails,
+    shown => assert_item(shown.total, passLabel, "CAD", "50.00"),
+    {requestShipping: false}, initialDetails);
+}
+</script>

@@ -1,0 +1,77 @@
+<!doctype html>
+<meta charset="utf8">
+<link rel="help" href="https://w3c.github.io/payment-request/#updatewith()-method">
+<title>
+  updateWith() method - duplicate shippingOption ids
+</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="../resources/virtual-payment-handler.js"></script>
+<script>
+const validMethods = [{ supportedMethods: virtualPaymentMethod }];
+const validAmount = Object.freeze({
+  currency: "USD",
+  value: "5.00",
+});
+const validShippingOption = Object.freeze({
+  id: "option1",
+  label: "Option 1",
+  amount: validAmount,
+  selected: true,
+});
+const validShippingOptions = Object.freeze([validShippingOption]);
+const validDetails = Object.freeze({
+  total: {
+    label: "Total due",
+    amount: validAmount,
+  },
+  shippingOptions: validShippingOptions,
+});
+const validOptions = Object.freeze({
+  requestShipping: true,
+});
+const shippingAddress = Object.freeze({
+  country: "AF",
+  addressLine: ["1 wpt street"],
+  city: "Kabul",
+  postalCode: "1001",
+  recipient: "web platform test",
+});
+
+test(() => {
+  const request = new PaymentRequest(validMethods, validDetails);
+}, "Must construct a PaymentRequest (smoke test)");
+
+promise_test(async t => {
+  await setUpVirtualPaymentHandler(t);
+  const request = new PaymentRequest(
+    validMethods,
+    validDetails,
+    validOptions
+  );
+  request.addEventListener("shippingaddresschange", event => {
+    // Same option, so duplicate ids
+    const otherShippingOption = Object.assign({}, validShippingOption, {
+      id: "other",
+    });
+    const shippingOptions = [
+      validShippingOption,
+      otherShippingOption,
+      validShippingOption,
+    ];
+    const newDetails = Object.assign({}, validDetails, { shippingOptions });
+    event.updateWith(newDetails);
+  });
+  const [acceptPromise] = await showWithActivation(request);
+  await whenShowing(t, acceptPromise,
+                    () => test_driver.change_shipping_address(shippingAddress));
+  await promise_rejects_js(
+    t,
+    TypeError,
+    acceptPromise,
+    "Duplicate shippingOption ids must abort with TypeError"
+  );
+}, "If there are duplicate shippingOption ids, then abort payment request.");
+</script>
