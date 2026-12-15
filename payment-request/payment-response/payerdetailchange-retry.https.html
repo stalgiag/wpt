@@ -26,10 +26,8 @@ function runTest(testName, options, error, change, expected) {
     await whenShowing(t, retryPromise,
                       () => test_driver.change_payer_detail(change));
     const event = await eventPromise;
-    // Pay again, with the changed payer details.
-    await test_driver.accept_payment_request({ details: {} });
-    await retryPromise;
     assert_true(event instanceof PaymentRequestUpdateEvent);
+    // The payer detail changed algorithm has updated the response.
     for([prop, value] of Object.entries(expected)){
       if (prop === 'payerPhone') {
         // |payerPhone| may optionally adhere to E164 structure, which does not
@@ -40,6 +38,9 @@ function runTest(testName, options, error, change, expected) {
       }
       assert_equals(response[prop], value);
     }
+    // Pay again, with the changed payer details.
+    await test_driver.accept_payment_request({ details: {}, ...change });
+    await retryPromise;
     await response.complete("success");
   }, testName);
 }

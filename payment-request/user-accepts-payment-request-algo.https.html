@@ -10,7 +10,12 @@
 <script src="/resources/testdriver-vendor.js"></script>
 <script src="resources/virtual-payment-handler.js"></script>
 <script>
-const methods = Object.freeze([{ supportedMethods: virtualPaymentMethod }]);
+// As in the manual test, the request also lists an identifier that no
+// payment handler supports.
+const methods = Object.freeze([
+  { supportedMethods: virtualPaymentMethod },
+  { supportedMethods: "this-is-just-for-testings-will-never-match" },
+]);
 const validAmount = Object.freeze({
   currency: "USD",
   value: "5.00",

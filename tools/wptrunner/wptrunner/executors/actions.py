@@ -484,6 +484,17 @@ class ChangePayerDetailAction:
             payload.get("payerName"), payload.get("payerEmail"),
             payload.get("payerPhone"))
 
+class IndicatePaymentHandlerInternalErrorAction:
+    name = "indicate_payment_handler_internal_error"
+
+    def __init__(self, logger, protocol):
+        self.logger = logger
+        self.protocol = protocol
+
+    def __call__(self, payload):
+        self.logger.debug("Indicating a payment handler internal error")
+        return self.protocol.payment_request.indicate_payment_handler_internal_error()
+
 class GetPaymentRequestDetailsAction:
     name = "get_payment_request_details"
 
@@ -814,6 +825,7 @@ actions = [ClickAction,
            ChangeShippingOptionAction,
            ChangePaymentMethodAction,
            ChangePayerDetailAction,
+           IndicatePaymentHandlerInternalErrorAction,
            GetPaymentRequestDetailsAction,
            SetRPHRegistrationModeAction,
            CancelFedCMDialogAction,

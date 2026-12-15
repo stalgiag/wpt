@@ -195,17 +195,35 @@ class ChromeDriverFedCMProtocolPart(WebDriverFedCMProtocolPart):
 
 
 class ChromeDriverPaymentRequestProtocolPart(PaymentRequestProtocolPart):
-    # Chromium's commands fail with this message until a payment request has
-    # reached the virtual payment handler. Map it to the WebDriver error the
-    # proposed commands use for that state.
-    not_showing_message = "No payment request has invoked a virtual payment handler."
+    # Chromium's commands fail with these messages in the states where the
+    # proposed commands return "no such alert": the request has not reached
+    # the virtual payment handler, or the page's update is pending.
+    no_such_alert_messages = (
+        "No payment request has invoked a virtual payment handler.",
+        "The payment request is waiting for the merchant's update.",
+        "The payment request cannot change payment method now.",
+    )
+    # And with these for an interaction the payment UI would not offer, where
+    # the proposed commands return "invalid argument".
+    invalid_argument_messages = (
+        "Not a URL-based payment method identifier.",
+        "Empty shippingOptionId.",
+        "The payment request does not ask for shipping",
+        "The payment request asks for shipping, but no shipping address or shipping option is selected.",
+        "The payment request is not waiting for a retry.",
+        "The payment request is not ready to pay.",
+    )
 
     def _execute(self, command, params=None):
         try:
             return self.parent.cdp.execute_cdp_command(f"Page.{command}", params)
         except error.UnknownErrorException as e:
-            if self.not_showing_message in str(e):
-                raise error.NoSuchAlertException(message=self.not_showing_message) from e
+            for message in self.no_such_alert_messages:
+                if message in str(e):
+                    raise error.NoSuchAlertException(message=message) from e
+            for message in self.invalid_argument_messages:
+                if message in str(e):
+                    raise error.InvalidArgumentException(message=message) from e
             raise
 
     def set_virtual_payment_handler(self, identifier):
@@ -241,6 +259,9 @@ class ChromeDriverPaymentRequestProtocolPart(PaymentRequestProtocolPart):
                                                 ("payerPhone", payer_phone)]
                   if value is not None}
         self._execute("changePayerDetail", params)
+
+    def indicate_payment_handler_internal_error(self):
+        self._execute("indicatePaymentHandlerInternalError")
 
     def get_payment_request_details(self):
         return self._execute("getPaymentRequestDetails")["details"]

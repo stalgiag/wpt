@@ -16,7 +16,12 @@ const validMethod = Object.freeze({
   supportedMethods: virtualPaymentMethod,
 });
 
-const validMethods = Object.freeze([validMethod]);
+// As in the manual test, the request also lists an identifier that no
+// payment handler supports.
+const validMethods = Object.freeze([
+  validMethod,
+  { supportedMethods: "this-is-just-for-testings-will-never-match" },
+]);
 
 const validAmount = Object.freeze({
   currency: "USD",

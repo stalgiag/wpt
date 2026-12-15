@@ -1232,6 +1232,11 @@ class PaymentRequestProtocolPart(ProtocolPart):
         pass
 
     @abstractmethod
+    def indicate_payment_handler_internal_error(self):
+        """Make the handler of the showing payment request indicate an internal error"""
+        pass
+
+    @abstractmethod
     def get_payment_request_details(self):
         """Get the details of the showing payment request"""
         pass

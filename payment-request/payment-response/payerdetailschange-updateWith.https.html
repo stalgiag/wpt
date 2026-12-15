@@ -35,7 +35,7 @@ promise_test(async t => {
   await whenShowing(t, retryPromise,
                     () => test_driver.change_payer_detail({ payerName: "pass" }));
   await eventRejected;
-  await test_driver.accept_payment_request({ details: {} });
+  await test_driver.accept_payment_request({ details: {}, payerName: "pass" });
   await retryPromise;
   await response.complete("success");
 }, `Calling PaymentRequestUpdateEvent updateWith() twice throws an "InvalidStateError".`);

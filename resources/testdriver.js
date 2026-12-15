@@ -2168,11 +2168,17 @@
          * <https://w3c.github.io/payment-request/#user-accepts-the-payment-request-algorithm>`_.
          *
          * All payment request methods below reject with "no such alert"
-         * until a request using a virtual payment handler is showing.
+         * until a request using a virtual payment handler is showing, and all
+         * but ``abort_payment_request`` and
+         * ``indicate_payment_handler_internal_error`` also do while an update
+         * from the page is pending. They reject with "invalid argument" for
+         * an interaction the payment UI would not offer.
          *
          * @param {Object} [params] - ``details``, the object the handler
          *                            responds with, and ``payerName``,
-         *                            ``payerEmail`` and ``payerPhone``.
+         *                            ``payerEmail`` and ``payerPhone``, the
+         *                            payer details the user provided. A
+         *                            payer detail that is left out is null.
          * @param {WindowProxy} context - Browsing context in which
          *                                to run the call, or null for the current
          *                                browsing context.
@@ -2270,6 +2276,22 @@
          */
         change_payer_detail: function(params, context=null) {
           return window.test_driver_internal.change_payer_detail(params, context);
+        },
+
+        /**
+         * Runs the `payment handler indicates an internal error algorithm
+         * <https://w3c.github.io/payment-request/#payment-handler-indicates-an-internal-error-algorithm>`_
+         * for the payment request showing in this tab.
+         *
+         * @param {WindowProxy} context - Browsing context in which
+         *                                to run the call, or null for the current
+         *                                browsing context.
+         *
+         * @returns {Promise} Fulfilled after the handler has indicated the
+         *                    error.
+         */
+        indicate_payment_handler_internal_error: function(context=null) {
+          return window.test_driver_internal.indicate_payment_handler_internal_error(context);
         },
 
         /**
@@ -3240,6 +3262,10 @@
 
         async change_payer_detail(params, context=null) {
             throw new Error("change_payer_detail() is not implemented by testdriver-vendor.js");
+        },
+
+        async indicate_payment_handler_internal_error(context=null) {
+            throw new Error("indicate_payment_handler_internal_error() is not implemented by testdriver-vendor.js");
         },
 
         async get_payment_request_details(context=null) {

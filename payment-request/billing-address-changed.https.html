@@ -62,7 +62,7 @@
       "Expected methodDetails.billingAddress to be null"
     );
     await request.abort();
-  }, "When no billing address is requested, `PaymentMethodChangeEvent.methodDetails.billingAddress` is null.");
+  }, "When no billing address is requested, `PaymentMethodChangeEvent.methodDetails` carries the payment method's null billingAddress.");
 
   promise_test(async t => {
     await setUpVirtualPaymentHandler(t);
@@ -82,5 +82,5 @@
       "Expected the billing address the payment method supplied"
     );
     await request.abort();
-  }, "When billing address is requested,`PaymentMethodChangeEvent.methodDetails.billingAddress` is a `ContactAddress`.");
+  }, "When billing address is requested, `PaymentMethodChangeEvent.methodDetails` carries the payment method's billingAddress.");
 </script>

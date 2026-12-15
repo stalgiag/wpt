@@ -1,0 +1,46 @@
+<!doctype html>
+<meta charset="utf8">
+<link rel="help" href="https://w3c.github.io/payment-request/#payment-handler-indicates-an-internal-error-algorithm">
+<title>
+  Payment handler indicates an internal error algorithm.
+</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<script src="resources/virtual-payment-handler.js"></script>
+<script>
+const validMethods = Object.freeze([{ supportedMethods: virtualPaymentMethod }]);
+const validDetails = Object.freeze({
+  total: {
+    label: "Total due",
+    amount: { currency: "USD", value: "1.0" },
+  },
+});
+
+promise_test(async t => {
+  await setUpVirtualPaymentHandler(t);
+  const request = new PaymentRequest(validMethods, validDetails);
+  const [showPromise] = await showWithActivation(request);
+  await whenShowing(t, showPromise,
+                    () => test_driver.indicate_payment_handler_internal_error());
+  await promise_rejects_dom(t, "OperationError", showPromise);
+  // [[state]] is now closed
+  await promise_rejects_dom(t, "InvalidStateError", request.show());
+}, "If the payment handler indicates an internal error, show() rejects with an OperationError.");
+
+promise_test(async t => {
+  await setUpVirtualPaymentHandler(t);
+  const request = new PaymentRequest(validMethods, validDetails);
+  const [showPromise] = await showWithActivation(request);
+  await whenShowing(t, showPromise,
+                    () => test_driver.accept_payment_request({ details: {} }));
+  const response = await showPromise;
+  const retryPromise = response.retry({});
+  await whenShowing(t, retryPromise,
+                    () => test_driver.indicate_payment_handler_internal_error());
+  await promise_rejects_dom(t, "OperationError", retryPromise);
+  // [[complete]] is now true
+  await promise_rejects_dom(t, "InvalidStateError", response.complete("success"));
+}, "If the payment handler indicates an internal error during a retry, retry() rejects with an OperationError.");
+</script>

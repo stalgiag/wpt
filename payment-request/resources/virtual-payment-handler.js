@@ -6,11 +6,14 @@ const virtualPaymentMethod =
     `${location.origin}/payment-request/virtual-payment-method`;
 
 // Registers a virtual payment handler for virtualPaymentMethod until the test
-// ends. Call it before constructing the PaymentRequest.
+// ends. Call it before constructing the PaymentRequest. A request that the
+// test leaves showing is aborted, so that later tests can show theirs.
 async function setUpVirtualPaymentHandler(t) {
   await test_driver.set_virtual_payment_handler(virtualPaymentMethod);
-  t.add_cleanup(() =>
-      test_driver.clear_virtual_payment_handler(virtualPaymentMethod));
+  t.add_cleanup(async () => {
+    await test_driver.abort_payment_request().catch(() => {});
+    await test_driver.clear_virtual_payment_handler(virtualPaymentMethod);
+  });
 }
 
 // Calls request.show() with user activation. Resolves with [showPromise]:
@@ -22,7 +25,8 @@ function showWithActivation(request) {
 
 // Runs `action`, a call to one of the payment request test_driver methods.
 // While it fails with "no such alert", the request has not reached the
-// handler yet, so it is retried until `showPromise` settles.
+// handler yet or the page's update is pending, so it is retried until
+// `showPromise` settles.
 async function whenShowing(t, showPromise, action) {
   let settled = false;
   showPromise.then(() => settled = true, () => settled = true);

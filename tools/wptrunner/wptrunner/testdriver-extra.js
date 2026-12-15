@@ -750,6 +750,10 @@
                                                             .map(key => [key, params[key]])));
     };
 
+    window.test_driver_internal.indicate_payment_handler_internal_error = function(context = null) {
+        return create_context_action("indicate_payment_handler_internal_error", context, {});
+    };
+
     window.test_driver_internal.get_payment_request_details = function(context = null) {
         return create_context_action("get_payment_request_details", context, {});
     };
