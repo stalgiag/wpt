@@ -6,7 +6,7 @@
 <link rel="help" href="https://w3c.github.io/payment-request/#onshippingoptionchange-attribute">
 <script src="/resources/testharness.js"></script>
 <script src="/resources/testharnessreport.js"></script>
-<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver.js?feature=bidi"></script>
 <script src="/resources/testdriver-vendor.js"></script>
 <script src="resources/virtual-payment-handler.js"></script>
 <script>
@@ -61,7 +61,7 @@ promise_test(async t => {
   const [showPromise] = await showWithActivation(request);
   showPromise.catch(err => err);
   await whenShowing(t, showPromise,
-                    () => test_driver.change_shipping_option("valid-1"));
+                    () => test_driver.bidi.payment_request.change_shipping_option({ shippingOption: "valid-1" }));
   const results = await Promise.all([listenerPromise, handlerPromise]);
   assert_true(
     results.every(result => result === "valid-1"),

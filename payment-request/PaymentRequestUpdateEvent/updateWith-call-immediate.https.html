@@ -7,7 +7,7 @@
 </title>
 <script src="/resources/testharness.js"></script>
 <script src="/resources/testharnessreport.js"></script>
-<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver.js?feature=bidi"></script>
 <script src="/resources/testdriver-vendor.js"></script>
 <script src="../resources/virtual-payment-handler.js"></script>
 <script>
@@ -77,9 +77,9 @@ promise_test(async t => {
   );
   const [acceptPromise] = await showWithActivation(request);
   await whenShowing(t, acceptPromise,
-                    () => test_driver.change_shipping_address(shippingAddress));
+                    () => test_driver.bidi.payment_request.change_shipping_address({ shippingAddress }));
   await eventRejected;
-  await test_driver.accept_payment_request({ details: {} });
+  await test_driver.bidi.payment_request.handle_request({ accept: true, details: {} });
   const response = await acceptPromise;
   await response.complete();
 }, "updateWith() must be called immediately, otherwise must throw an InvalidStateError.");
@@ -113,9 +113,9 @@ promise_test(async t => {
   );
   const [responsePromise] = await showWithActivation(request);
   await whenShowing(t, responsePromise,
-                    () => test_driver.change_shipping_address(shippingAddress));
+                    () => test_driver.bidi.payment_request.change_shipping_address({ shippingAddress }));
   await eventRejected;
-  await test_driver.accept_payment_request({ details: {} });
+  await test_driver.bidi.payment_request.handle_request({ accept: true, details: {} });
   const response = await responsePromise;
   await response.complete();
 }, "Once the event has performed an update, subsequent calls to updateWith() must throw InvalidStateError.");
@@ -152,11 +152,11 @@ promise_test(async t => {
 
   // Let's wait for the address to change.
   await whenShowing(t, responsePromise,
-                    () => test_driver.change_shipping_address(shippingAddress));
+                    () => test_driver.bidi.payment_request.change_shipping_address({ shippingAddress }));
   const addressChangeEvent = await addressChangedPromise;
 
   // Let's wait for the shippingOption.
-  await test_driver.change_shipping_option("b-shipping-option");
+  await test_driver.bidi.payment_request.change_shipping_option({ shippingOption: "b-shipping-option" });
   const optionChangeEvent = await optionChangedPromise;
 
   // Here, we try to be sneaky, and reuse the addressChangeEvent to perform the update.
@@ -178,7 +178,7 @@ promise_test(async t => {
     "optionChangeEvent [[waitingForUpdate]] is true, so it must throw"
   );
 
-  await test_driver.accept_payment_request({ details: {} });
+  await test_driver.bidi.payment_request.handle_request({ accept: true, details: {} });
   const response = await responsePromise;
   await response.complete();
 }, "Recycling events must not be possible.");

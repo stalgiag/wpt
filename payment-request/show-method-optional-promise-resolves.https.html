@@ -4,7 +4,7 @@
 <link rel="help" href="https://w3c.github.io/browser-payment-api/#show-method">
 <script src="/resources/testharness.js"></script>
 <script src="/resources/testharnessreport.js"></script>
-<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver.js?feature=bidi"></script>
 <script src="/resources/testdriver-vendor.js"></script>
 <script src="resources/virtual-payment-handler.js"></script>
 <script>
@@ -197,13 +197,13 @@ function runUpdateDetailsAlgorithm(
     assert_equals(request.id, "this cannot be changed", "id must never change.");
     let shownDetails;
     if (check) {
-      shownDetails = await whenShowing(
-          t, acceptPromise, () => test_driver.get_payment_request_details());
-      await test_driver.abort_payment_request();
+      ({ details: shownDetails } =
+          await nextPaymentRequestEvent("updated", acceptPromise));
+      await test_driver.bidi.payment_request.handle_request({ accept: false });
     } else {
       try {
         await whenShowing(t, acceptPromise,
-                          () => test_driver.abort_payment_request());
+                          () => test_driver.bidi.payment_request.handle_request({ accept: false }));
       } catch (err) {
         // The request closed before it could be aborted; the assertion below
         // checks how.

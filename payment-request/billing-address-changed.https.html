@@ -3,7 +3,7 @@
 <title>Test for requesting billing address</title>
 <script src="/resources/testharness.js"></script>
 <script src="/resources/testharnessreport.js"></script>
-<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver.js?feature=bidi"></script>
 <script src="/resources/testdriver-vendor.js"></script>
 <script src="resources/virtual-payment-handler.js"></script>
 <script>
@@ -43,7 +43,7 @@
     const [showPromise] = await showWithActivation(request);
     showPromise.catch(err => err);
     await whenShowing(t, showPromise,
-                      () => test_driver.change_payment_method(methodDetails));
+                      () => test_driver.bidi.payment_request.change_payment_method({ methodDetails }));
     const event = await eventPromise;
     assert_equals(event.methodName, virtualPaymentMethod);
     return event;

@@ -9,7 +9,7 @@
 </title>
 <script src="/resources/testharness.js"></script>
 <script src="/resources/testharnessreport.js"></script>
-<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver.js?feature=bidi"></script>
 <script src="/resources/testdriver-vendor.js"></script>
 <script src="resources/virtual-payment-handler.js"></script>
 <script>
@@ -97,7 +97,7 @@ function testFireEvent(testName, details, eventName) {
     const [showPromise] = await showWithActivation(request);
     if (eventName === "shippingaddresschange") {
       await whenShowing(t, showPromise,
-                        () => test_driver.change_shipping_address(shippingAddress));
+                        () => test_driver.bidi.payment_request.change_shipping_address({ shippingAddress }));
     } else {
       // Paying needs a shipping address, which the user has already chosen
       // in the manual test.
@@ -105,12 +105,12 @@ function testFireEvent(testName, details, eventName) {
         request.addEventListener("shippingaddresschange", resolve, { once: true });
       });
       await whenShowing(t, showPromise,
-                        () => test_driver.change_shipping_address(shippingAddress));
+                        () => test_driver.bidi.payment_request.change_shipping_address({ shippingAddress }));
       await addressChanged;
-      await test_driver.change_shipping_option("pass");
+      await test_driver.bidi.payment_request.change_shipping_option({ shippingOption: "pass" });
     }
     const event = await handlerPromise;
-    await test_driver.accept_payment_request({ details: {} });
+    await test_driver.bidi.payment_request.handle_request({ accept: true, details: {} });
     const response = await showPromise;
     assert_true(
       event instanceof window.PaymentRequestUpdateEvent,
@@ -124,7 +124,7 @@ promise_test(async t => {
   await setUpVirtualPaymentHandler(t);
   const request = new PaymentRequest(methods, detailsNoShippingOptions);
   const [showPromise] = await showWithActivation(request);
-  await whenShowing(t, showPromise, () => test_driver.abort_payment_request());
+  await whenShowing(t, showPromise, () => test_driver.bidi.payment_request.handle_request({ accept: false }));
   // The user aborted
   await promise_rejects_dom(t, "AbortError", showPromise);
   // [[state]] is now closed

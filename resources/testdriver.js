@@ -1309,6 +1309,278 @@
                 }
             },
             /**
+             * `paymentRequest <https://w3c.github.io/payment-request/#automation>`_
+             * module. The commands act on the payment request that a virtual
+             * payment handler handles, as the user would.
+             */
+            payment_request: {
+                /**
+                 * Sets the payment method that has a virtual payment handler
+                 * in the tab, replacing any earlier one. Matches the
+                 * ``paymentRequest.setVirtualPaymentHandler`` WebDriver BiDi
+                 * command.
+                 *
+                 * @example
+                 * await test_driver.bidi.payment_request.set_virtual_payment_handler({
+                 *     paymentMethod: "https://example.com/pay",
+                 * });
+                 *
+                 * @param {object} params - Parameters for the command.
+                 * @param {null|string} params.paymentMethod - A URL-based
+                 * payment method identifier, or null for none.
+                 * @param {Context} [params.context] The optional context
+                 * parameter specifies the tab. If not provided, the current
+                 * browsing context is used.
+                 * @returns {Promise} fulfilled after the handler is set, or
+                 * rejected if the operation fails.
+                 */
+                set_virtual_payment_handler: function(params) {
+                    assertBidiIsEnabled();
+                    return window.test_driver_internal.bidi.payment_request
+                        .set_virtual_payment_handler(params);
+                },
+                /**
+                 * Accepts or aborts the payment request. Matches the
+                 * ``paymentRequest.handleRequest`` WebDriver BiDi command.
+                 *
+                 * @example
+                 * await test_driver.bidi.payment_request.handle_request({
+                 *     accept: true,
+                 *     details: {},
+                 *     payerName: "Alice",
+                 * });
+                 *
+                 * @param {object} params - Parameters for the command.
+                 * @param {boolean} params.accept - Whether the user accepts the
+                 * payment request. If false, the user aborts it.
+                 * @param {object} [params.details] - The response's details.
+                 * Required if ``accept`` is true.
+                 * @param {string} [params.payerName] - The payer's name.
+                 * @param {string} [params.payerEmail] - The payer's email.
+                 * @param {string} [params.payerPhone] - The payer's phone.
+                 * @param {Context} [params.context] The optional context
+                 * parameter specifies the tab. If not provided, the current
+                 * browsing context is used.
+                 * @returns {Promise} fulfilled after the request is accepted
+                 * or aborted, or rejected if the operation fails.
+                 */
+                handle_request: function(params) {
+                    assertBidiIsEnabled();
+                    return window.test_driver_internal.bidi.payment_request
+                        .handle_request(params);
+                },
+                /**
+                 * Changes the payment request's shipping address. Matches the
+                 * ``paymentRequest.changeShippingAddress`` WebDriver BiDi
+                 * command.
+                 *
+                 * @param {object} params - Parameters for the command.
+                 * @param {object} params.shippingAddress - The address, with
+                 * the members of ``ContactAddress``.
+                 * @param {Context} [params.context] The optional context
+                 * parameter specifies the tab. If not provided, the current
+                 * browsing context is used.
+                 * @returns {Promise} fulfilled after the address is changed,
+                 * or rejected if the operation fails.
+                 */
+                change_shipping_address: function(params) {
+                    assertBidiIsEnabled();
+                    return window.test_driver_internal.bidi.payment_request
+                        .change_shipping_address(params);
+                },
+                /**
+                 * Changes the payment request's shipping option. Matches the
+                 * ``paymentRequest.changeShippingOption`` WebDriver BiDi
+                 * command.
+                 *
+                 * @param {object} params - Parameters for the command.
+                 * @param {string} params.shippingOption - The id of one of the
+                 * request's shipping options.
+                 * @param {Context} [params.context] The optional context
+                 * parameter specifies the tab. If not provided, the current
+                 * browsing context is used.
+                 * @returns {Promise} fulfilled after the option is changed,
+                 * or rejected if the operation fails.
+                 */
+                change_shipping_option: function(params) {
+                    assertBidiIsEnabled();
+                    return window.test_driver_internal.bidi.payment_request
+                        .change_shipping_option(params);
+                },
+                /**
+                 * Changes the payment request's payment method details.
+                 * Matches the ``paymentRequest.changePaymentMethod`` WebDriver
+                 * BiDi command.
+                 *
+                 * @param {object} [params] - Parameters for the command.
+                 * @param {object} [params.methodDetails] - The method details.
+                 * @param {Context} [params.context] The optional context
+                 * parameter specifies the tab. If not provided, the current
+                 * browsing context is used.
+                 * @returns {Promise} fulfilled after the method is changed,
+                 * or rejected if the operation fails.
+                 */
+                change_payment_method: function(params = {}) {
+                    assertBidiIsEnabled();
+                    return window.test_driver_internal.bidi.payment_request
+                        .change_payment_method(params);
+                },
+                /**
+                 * Changes the payer details, during ``retry()``. Matches the
+                 * ``paymentRequest.changePayerDetail`` WebDriver BiDi command.
+                 *
+                 * @param {object} params - Parameters for the command.
+                 * @param {string} [params.payerName] - The payer's name.
+                 * @param {string} [params.payerEmail] - The payer's email.
+                 * @param {string} [params.payerPhone] - The payer's phone.
+                 * @param {Context} [params.context] The optional context
+                 * parameter specifies the tab. If not provided, the current
+                 * browsing context is used.
+                 * @returns {Promise} fulfilled after the details are changed,
+                 * or rejected if the operation fails.
+                 */
+                change_payer_detail: function(params) {
+                    assertBidiIsEnabled();
+                    return window.test_driver_internal.bidi.payment_request
+                        .change_payer_detail(params);
+                },
+                /**
+                 * Makes the virtual payment handler indicate an internal
+                 * error. Matches the ``paymentRequest.indicateInternalError``
+                 * WebDriver BiDi command.
+                 *
+                 * @param {object} [params] - Parameters for the command.
+                 * @param {Context} [params.context] The optional context
+                 * parameter specifies the tab. If not provided, the current
+                 * browsing context is used.
+                 * @returns {Promise} fulfilled after the error is indicated,
+                 * or rejected if the operation fails.
+                 */
+                indicate_internal_error: function(params = {}) {
+                    assertBidiIsEnabled();
+                    return window.test_driver_internal.bidi.payment_request
+                        .indicate_internal_error(params);
+                },
+                /**
+                 * ``paymentRequest.requestShown`` event, sent when a virtual
+                 * payment handler starts handling a request, from ``show()``
+                 * or ``retry()``.
+                 */
+                request_shown: {
+                    /**
+                     * Subscribes to the event. Events will be emitted only if
+                     * there is a subscription for the event. To listen to the
+                     * event, use the `on` or `once` methods.
+                     *
+                     * @param {object} [params] Parameters for the subscription.
+                     * @param {null|Array.<(Context)>} [params.contexts] The
+                     * optional contexts parameter specifies which browsing
+                     * contexts to subscribe to the event on. If null, the
+                     * event will be subscribed to globally. If omitted, the
+                     * event will be subscribed to on the current browsing
+                     * context.
+                     * @returns {Promise<(function(): Promise<void>)>} Callback
+                     * for unsubscribing from the created subscription.
+                     */
+                    subscribe: async function(params = {}) {
+                        assertBidiIsEnabled();
+                        return window.test_driver_internal.bidi.payment_request
+                            .request_shown.subscribe(params);
+                    },
+                    /**
+                     * Adds an event listener for the event.
+                     *
+                     * @param {function(object): void} callback The callback to
+                     * be called with the event's parameters, ``context`` and
+                     * ``details``.
+                     * @returns {function(): void} A function that removes the
+                     * added event listener when called.
+                     */
+                    on: function(callback) {
+                        assertBidiIsEnabled();
+                        return window.test_driver_internal.bidi.payment_request
+                            .request_shown.on(callback);
+                    },
+                    /**
+                     * Adds an event listener for the event that is only called
+                     * once and removed afterward.
+                     *
+                     * @return {Promise<object>} The promise which is resolved
+                     * with the event's parameters when the event is emitted.
+                     */
+                    once: function() {
+                        assertBidiIsEnabled();
+                        return new Promise(resolve => {
+                            const remove_handler =
+                                window.test_driver_internal.bidi.payment_request
+                                    .request_shown.on(event => {
+                                    resolve(event);
+                                    remove_handler();
+                                });
+                        });
+                    },
+                },
+                /**
+                 * ``paymentRequest.requestUpdated`` event, sent when the
+                 * details that the page passed to ``show()`` or
+                 * ``updateWith()`` have been applied.
+                 */
+                request_updated: {
+                    /**
+                     * Subscribes to the event. Events will be emitted only if
+                     * there is a subscription for the event. To listen to the
+                     * event, use the `on` or `once` methods.
+                     *
+                     * @param {object} [params] Parameters for the subscription.
+                     * @param {null|Array.<(Context)>} [params.contexts] The
+                     * optional contexts parameter specifies which browsing
+                     * contexts to subscribe to the event on. If null, the
+                     * event will be subscribed to globally. If omitted, the
+                     * event will be subscribed to on the current browsing
+                     * context.
+                     * @returns {Promise<(function(): Promise<void>)>} Callback
+                     * for unsubscribing from the created subscription.
+                     */
+                    subscribe: async function(params = {}) {
+                        assertBidiIsEnabled();
+                        return window.test_driver_internal.bidi.payment_request
+                            .request_updated.subscribe(params);
+                    },
+                    /**
+                     * Adds an event listener for the event.
+                     *
+                     * @param {function(object): void} callback The callback to
+                     * be called with the event's parameters, ``context`` and
+                     * ``details``.
+                     * @returns {function(): void} A function that removes the
+                     * added event listener when called.
+                     */
+                    on: function(callback) {
+                        assertBidiIsEnabled();
+                        return window.test_driver_internal.bidi.payment_request
+                            .request_updated.on(callback);
+                    },
+                    /**
+                     * Adds an event listener for the event that is only called
+                     * once and removed afterward.
+                     *
+                     * @return {Promise<object>} The promise which is resolved
+                     * with the event's parameters when the event is emitted.
+                     */
+                    once: function() {
+                        assertBidiIsEnabled();
+                        return new Promise(resolve => {
+                            const remove_handler =
+                                window.test_driver_internal.bidi.payment_request
+                                    .request_updated.on(event => {
+                                    resolve(event);
+                                    remove_handler();
+                                });
+                        });
+                    },
+                },
+            },
+            /**
              * `permissions <https://www.w3.org/TR/permissions/>`_ module.
              */
             permissions: {
@@ -2128,189 +2400,6 @@
         },
 
         /**
-         * Registers a virtual payment handler for a URL-based payment
-         * method identifier.
-         *
-         * A `PaymentRequest <https://w3c.github.io/payment-request/>`_
-         * constructed afterwards with ``identifier`` in its methods can be
-         * acted on with the payment request methods below, in place of
-         * the user.
-         *
-         * @param {String} identifier - A URL-based payment method identifier.
-         * @param {WindowProxy} context - Browsing context in which
-         *                                to run the call, or null for the current
-         *                                browsing context.
-         *
-         * @returns {Promise} Fulfilled after the handler is registered, or
-         *                    rejected if registering it fails.
-         */
-        set_virtual_payment_handler: function(identifier, context=null) {
-          return window.test_driver_internal.set_virtual_payment_handler(identifier, context);
-        },
-
-        /**
-         * Removes the virtual payment handler registered for ``identifier``.
-         *
-         * @param {String} identifier - A URL-based payment method identifier.
-         * @param {WindowProxy} context - Browsing context in which
-         *                                to run the call, or null for the current
-         *                                browsing context.
-         *
-         * @returns {Promise} Fulfilled after the handler is removed.
-         */
-        clear_virtual_payment_handler: function(identifier, context=null) {
-          return window.test_driver_internal.clear_virtual_payment_handler(identifier, context);
-        },
-
-        /**
-         * Accepts the payment request showing in this tab, as the `user
-         * accepts the payment request algorithm
-         * <https://w3c.github.io/payment-request/#user-accepts-the-payment-request-algorithm>`_.
-         *
-         * All payment request methods below reject with "no such alert"
-         * until a request using a virtual payment handler is showing, and all
-         * but ``abort_payment_request`` and
-         * ``indicate_payment_handler_internal_error`` also do while an update
-         * from the page is pending. They reject with "invalid argument" for
-         * an interaction the payment UI would not offer.
-         *
-         * @param {Object} [params] - ``details``, the object the handler
-         *                            responds with, and ``payerName``,
-         *                            ``payerEmail`` and ``payerPhone``, the
-         *                            payer details the user provided. A
-         *                            payer detail that is left out is null.
-         * @param {WindowProxy} context - Browsing context in which
-         *                                to run the call, or null for the current
-         *                                browsing context.
-         *
-         * @returns {Promise} Fulfilled after the handler has responded.
-         */
-        accept_payment_request: function(params={}, context=null) {
-          return window.test_driver_internal.accept_payment_request(params, context);
-        },
-
-        /**
-         * Aborts the payment request showing in this tab, as the `user
-         * aborts the payment request algorithm
-         * <https://w3c.github.io/payment-request/#user-aborts-the-payment-request-algorithm>`_.
-         *
-         * @param {WindowProxy} context - Browsing context in which
-         *                                to run the call, or null for the current
-         *                                browsing context.
-         *
-         * @returns {Promise} Fulfilled after the request is aborted.
-         */
-        abort_payment_request: function(context=null) {
-          return window.test_driver_internal.abort_payment_request(context);
-        },
-
-        /**
-         * Runs the `shipping address changed algorithm
-         * <https://w3c.github.io/payment-request/#shipping-address-changed-algorithm>`_
-         * with ``address``. The address also goes into the response when
-         * the request is accepted.
-         *
-         * @param {Object} address - A dictionary with the members of
-         *                           `ContactAddress
-         *                           <https://w3c.github.io/contact-picker/#contactaddress>`_.
-         * @param {WindowProxy} context - Browsing context in which
-         *                                to run the call, or null for the current
-         *                                browsing context.
-         *
-         * @returns {Promise} Fulfilled after the change has been sent to
-         *                    the page.
-         */
-        change_shipping_address: function(address, context=null) {
-          return window.test_driver_internal.change_shipping_address(address, context);
-        },
-
-        /**
-         * Runs the `shipping option changed algorithm
-         * <https://w3c.github.io/payment-request/#shipping-option-changed-algorithm>`_
-         * with ``shipping_option_id``.
-         *
-         * @param {String} shipping_option_id - The id of one of the request's
-         *                                      shipping options.
-         * @param {WindowProxy} context - Browsing context in which
-         *                                to run the call, or null for the current
-         *                                browsing context.
-         *
-         * @returns {Promise} Fulfilled after the change has been sent to
-         *                    the page.
-         */
-        change_shipping_option: function(shipping_option_id, context=null) {
-          return window.test_driver_internal.change_shipping_option(shipping_option_id, context);
-        },
-
-        /**
-         * Runs the `payment method changed algorithm
-         * <https://w3c.github.io/payment-request/#payment-method-changed-algorithm>`_
-         * with ``method_details``.
-         *
-         * @param {Object} [method_details] - The methodDetails of the
-         *                                    resulting event.
-         * @param {WindowProxy} context - Browsing context in which
-         *                                to run the call, or null for the current
-         *                                browsing context.
-         *
-         * @returns {Promise} Fulfilled after the change has been sent to
-         *                    the page.
-         */
-        change_payment_method: function(method_details=null, context=null) {
-          return window.test_driver_internal.change_payment_method(method_details, context);
-        },
-
-        /**
-         * Runs the `payer detail changed algorithm
-         * <https://w3c.github.io/payment-request/#payer-detail-changed-algorithm>`_
-         * with the given payer details, during a retry.
-         *
-         * @param {Object} params - ``payerName``, ``payerEmail`` and
-         *                          ``payerPhone``.
-         * @param {WindowProxy} context - Browsing context in which
-         *                                to run the call, or null for the current
-         *                                browsing context.
-         *
-         * @returns {Promise} Fulfilled after the change has been sent to
-         *                    the page.
-         */
-        change_payer_detail: function(params, context=null) {
-          return window.test_driver_internal.change_payer_detail(params, context);
-        },
-
-        /**
-         * Runs the `payment handler indicates an internal error algorithm
-         * <https://w3c.github.io/payment-request/#payment-handler-indicates-an-internal-error-algorithm>`_
-         * for the payment request showing in this tab.
-         *
-         * @param {WindowProxy} context - Browsing context in which
-         *                                to run the call, or null for the current
-         *                                browsing context.
-         *
-         * @returns {Promise} Fulfilled after the handler has indicated the
-         *                    error.
-         */
-        indicate_payment_handler_internal_error: function(context=null) {
-          return window.test_driver_internal.indicate_payment_handler_internal_error(context);
-        },
-
-        /**
-         * Gets the details of the payment request showing in this tab: the
-         * request's `[[details]]
-         * <https://w3c.github.io/payment-request/#dfn-details>`_ after
-         * every update so far.
-         *
-         * @param {WindowProxy} context - Browsing context in which
-         *                                to run the call, or null for the current
-         *                                browsing context.
-         *
-         * @returns {Promise} Fulfilled with a PaymentDetailsInit dictionary.
-         */
-        get_payment_request_details: function(context=null) {
-          return window.test_driver_internal.get_payment_request_details(context);
-        },
-
-        /**
          * Sets the current registration automation mode for Register Protocol Handlers.
          *
          * This function places `Register Protocol Handlers
@@ -3062,6 +3151,56 @@
                     }
                 }
             },
+            payment_request: {
+                set_virtual_payment_handler: function() {
+                    throw new Error(
+                        'bidi.payment_request.set_virtual_payment_handler is not implemented by testdriver-vendor.js');
+                },
+                handle_request: function() {
+                    throw new Error(
+                        'bidi.payment_request.handle_request is not implemented by testdriver-vendor.js');
+                },
+                change_shipping_address: function() {
+                    throw new Error(
+                        'bidi.payment_request.change_shipping_address is not implemented by testdriver-vendor.js');
+                },
+                change_shipping_option: function() {
+                    throw new Error(
+                        'bidi.payment_request.change_shipping_option is not implemented by testdriver-vendor.js');
+                },
+                change_payment_method: function() {
+                    throw new Error(
+                        'bidi.payment_request.change_payment_method is not implemented by testdriver-vendor.js');
+                },
+                change_payer_detail: function() {
+                    throw new Error(
+                        'bidi.payment_request.change_payer_detail is not implemented by testdriver-vendor.js');
+                },
+                indicate_internal_error: function() {
+                    throw new Error(
+                        'bidi.payment_request.indicate_internal_error is not implemented by testdriver-vendor.js');
+                },
+                request_shown: {
+                    async subscribe() {
+                        throw new Error(
+                            'bidi.payment_request.request_shown.subscribe is not implemented by testdriver-vendor.js');
+                    },
+                    on() {
+                        throw new Error(
+                            'bidi.payment_request.request_shown.on is not implemented by testdriver-vendor.js');
+                    }
+                },
+                request_updated: {
+                    async subscribe() {
+                        throw new Error(
+                            'bidi.payment_request.request_updated.subscribe is not implemented by testdriver-vendor.js');
+                    },
+                    on() {
+                        throw new Error(
+                            'bidi.payment_request.request_updated.on is not implemented by testdriver-vendor.js');
+                    }
+                }
+            },
             permissions: {
                 async set_permission() {
                     throw new Error(
@@ -3230,46 +3369,6 @@
 
         async set_spc_transaction_mode(mode, context=null) {
             throw new Error("set_spc_transaction_mode() is not implemented by testdriver-vendor.js");
-        },
-
-        async set_virtual_payment_handler(identifier, context=null) {
-            throw new Error("set_virtual_payment_handler() is not implemented by testdriver-vendor.js");
-        },
-
-        async clear_virtual_payment_handler(identifier, context=null) {
-            throw new Error("clear_virtual_payment_handler() is not implemented by testdriver-vendor.js");
-        },
-
-        async accept_payment_request(params, context=null) {
-            throw new Error("accept_payment_request() is not implemented by testdriver-vendor.js");
-        },
-
-        async abort_payment_request(context=null) {
-            throw new Error("abort_payment_request() is not implemented by testdriver-vendor.js");
-        },
-
-        async change_shipping_address(address, context=null) {
-            throw new Error("change_shipping_address() is not implemented by testdriver-vendor.js");
-        },
-
-        async change_shipping_option(shipping_option_id, context=null) {
-            throw new Error("change_shipping_option() is not implemented by testdriver-vendor.js");
-        },
-
-        async change_payment_method(method_details, context=null) {
-            throw new Error("change_payment_method() is not implemented by testdriver-vendor.js");
-        },
-
-        async change_payer_detail(params, context=null) {
-            throw new Error("change_payer_detail() is not implemented by testdriver-vendor.js");
-        },
-
-        async indicate_payment_handler_internal_error(context=null) {
-            throw new Error("indicate_payment_handler_internal_error() is not implemented by testdriver-vendor.js");
-        },
-
-        async get_payment_request_details(context=null) {
-            throw new Error("get_payment_request_details() is not implemented by testdriver-vendor.js");
         },
 
         set_rph_registration_mode: function(mode, context=null) {

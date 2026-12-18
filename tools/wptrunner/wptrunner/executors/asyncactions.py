@@ -519,6 +519,71 @@ class BidiDigitalCredentialsSetVirtualWalletBehaviorAction:
         return await self.protocol.digital_credentials.set_virtual_wallet_behavior(action, protocol, response, context)
 
 
+class BidiPaymentRequestAction:
+    def __init__(self, logger, protocol):
+        do_delayed_imports()
+        self.logger = logger
+        self.protocol = protocol
+
+    async def __call__(self, payload):
+        context = get_browsing_context_id(payload["context"])
+        return await self.execute(context, payload)
+
+    async def execute(self, context: str, payload: Mapping[str, Any]) -> Any:
+        raise NotImplementedError
+
+class BidiPaymentRequestSetVirtualPaymentHandlerAction(BidiPaymentRequestAction):
+    name = "bidi.payment_request.set_virtual_payment_handler"
+
+    async def execute(self, context: str, payload: Mapping[str, Any]) -> Any:
+        return await self.protocol.bidi_payment_request.set_virtual_payment_handler(
+            context, payload.get("paymentMethod"))
+
+class BidiPaymentRequestHandleRequestAction(BidiPaymentRequestAction):
+    name = "bidi.payment_request.handle_request"
+
+    async def execute(self, context: str, payload: Mapping[str, Any]) -> Any:
+        return await self.protocol.bidi_payment_request.handle_request(
+            context, payload["accept"], payload.get("details"),
+            payload.get("payerName"), payload.get("payerEmail"),
+            payload.get("payerPhone"))
+
+class BidiPaymentRequestChangeShippingAddressAction(BidiPaymentRequestAction):
+    name = "bidi.payment_request.change_shipping_address"
+
+    async def execute(self, context: str, payload: Mapping[str, Any]) -> Any:
+        return await self.protocol.bidi_payment_request.change_shipping_address(
+            context, payload["shippingAddress"])
+
+class BidiPaymentRequestChangeShippingOptionAction(BidiPaymentRequestAction):
+    name = "bidi.payment_request.change_shipping_option"
+
+    async def execute(self, context: str, payload: Mapping[str, Any]) -> Any:
+        return await self.protocol.bidi_payment_request.change_shipping_option(
+            context, payload["shippingOption"])
+
+class BidiPaymentRequestChangePaymentMethodAction(BidiPaymentRequestAction):
+    name = "bidi.payment_request.change_payment_method"
+
+    async def execute(self, context: str, payload: Mapping[str, Any]) -> Any:
+        return await self.protocol.bidi_payment_request.change_payment_method(
+            context, payload.get("methodDetails"))
+
+class BidiPaymentRequestChangePayerDetailAction(BidiPaymentRequestAction):
+    name = "bidi.payment_request.change_payer_detail"
+
+    async def execute(self, context: str, payload: Mapping[str, Any]) -> Any:
+        return await self.protocol.bidi_payment_request.change_payer_detail(
+            context, payload.get("payerName"), payload.get("payerEmail"),
+            payload.get("payerPhone"))
+
+class BidiPaymentRequestIndicateInternalErrorAction(BidiPaymentRequestAction):
+    name = "bidi.payment_request.indicate_internal_error"
+
+    async def execute(self, context: str, payload: Mapping[str, Any]) -> Any:
+        return await self.protocol.bidi_payment_request.indicate_internal_error(
+            context)
+
 async_actions = [
     BidiBluetoothHandleRequestDevicePrompt,
     BidiBluetoothSimulateAdapterAction,
@@ -546,4 +611,11 @@ async_actions = [
     BidiSessionSubscribeAction,
     BidiSessionUnsubscribeAction,
     BidiPermissionsSetPermissionAction,
-    BidiDigitalCredentialsSetVirtualWalletBehaviorAction]
+    BidiDigitalCredentialsSetVirtualWalletBehaviorAction,
+    BidiPaymentRequestSetVirtualPaymentHandlerAction,
+    BidiPaymentRequestHandleRequestAction,
+    BidiPaymentRequestChangeShippingAddressAction,
+    BidiPaymentRequestChangeShippingOptionAction,
+    BidiPaymentRequestChangePaymentMethodAction,
+    BidiPaymentRequestChangePayerDetailAction,
+    BidiPaymentRequestIndicateInternalErrorAction]

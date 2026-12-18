@@ -10,6 +10,8 @@ import uuid
 from typing import Any, Mapping, MutableMapping, Optional
 
 from webdriver import error
+from webdriver.bidi import error as webdriver_bidi_error
+from webdriver.bidi.undefined import UNDEFINED
 
 from .base import strip_server
 from .executorwebdriver import (
@@ -19,13 +21,14 @@ from .executorwebdriver import (
     WebDriverFedCMProtocolPart,
     WebDriverPrintRefTestExecutor,
     WebDriverProtocol,
+    WebDriverBidiEventsProtocolPart,
     WebDriverBidiProtocol,
     WebDriverRefTestExecutor,
     WebDriverTestDriverProtocolPart,
     WebDriverTestharnessExecutor,
     WebDriverTestharnessProtocolPart,
 )
-from .protocol import LeakProtocolPart, PaymentRequestProtocolPart, ProtocolPart
+from .protocol import BidiPaymentRequestProtocolPart, LeakProtocolPart, ProtocolPart
 
 here = os.path.dirname(__file__)
 
@@ -194,77 +197,116 @@ class ChromeDriverFedCMProtocolPart(WebDriverFedCMProtocolPart):
                                                    f"{self.parent.vendor_prefix}/fedcm/confirmidplogin")
 
 
-class ChromeDriverPaymentRequestProtocolPart(PaymentRequestProtocolPart):
-    # Chromium's commands fail with these messages in the states where the
-    # proposed commands return "no such alert": the request has not reached
-    # the virtual payment handler, or the page's update is pending.
+class ChromeDriverBidiPaymentRequestProtocolPart(BidiPaymentRequestProtocolPart):
+    """Runs the paymentRequest module's commands as the Page domain commands
+    of Chromium's prototype (https://crrev.com/c/8992010), through the
+    goog:cdp commands of Chromium's WebDriver BiDi implementation."""
+
+    # Chromium's commands fail with messages starting with these where the
+    # module's commands return "no such alert": no request has reached the
+    # virtual payment handler, or the page's update is pending.
     no_such_alert_messages = (
-        "No payment request has invoked a virtual payment handler.",
+        "No payment request has invoked",
         "The payment request is waiting for the merchant's update.",
         "The payment request cannot change payment method now.",
     )
-    # And with these for an interaction the payment UI would not offer, where
-    # the proposed commands return "invalid argument".
+    # Chromium's commands fail with messages starting with these where the
+    # module's commands return "invalid argument".
     invalid_argument_messages = (
         "Not a URL-based payment method identifier.",
-        "Empty shippingOptionId.",
+        "Missing details for accept.",
+        "Empty shippingOption.",
         "The payment request does not ask for shipping",
-        "The payment request asks for shipping, but no shipping address or shipping option is selected.",
+        "The payment request asks for shipping, but",
         "The payment request is not waiting for a retry.",
         "The payment request is not ready to pay.",
     )
 
-    def _execute(self, command, params=None):
+    def setup(self):
+        self.webdriver = self.parent.webdriver
+        # The browsing context that the last command on each CDP session
+        # used, which the events report as their context. It is the tab's
+        # top-level context as long as commands use it, as they do by default.
+        self.contexts_by_session = {}
+
+    async def _execute(self, context, command, **params):
+        bidi_session = self.webdriver.bidi_session
+        session = (await (await bidi_session.send_command(
+            "goog:cdp.getSession", {"context": context})))["session"]
+        self.contexts_by_session[session] = context
+        params = {key: value for key, value in params.items()
+                  if value is not None and value is not UNDEFINED}
         try:
-            return self.parent.cdp.execute_cdp_command(f"Page.{command}", params)
-        except error.UnknownErrorException as e:
-            for message in self.no_such_alert_messages:
-                if message in str(e):
-                    raise error.NoSuchAlertException(message=message) from e
-            for message in self.invalid_argument_messages:
-                if message in str(e):
-                    raise error.InvalidArgumentException(message=message) from e
+            return await (await bidi_session.send_command(
+                "goog:cdp.sendCommand",
+                {"method": f"Page.{command}", "params": params, "session": session}))
+        except webdriver_bidi_error.BidiException as e:
+            if any(message in e.message for message in self.no_such_alert_messages):
+                raise webdriver_bidi_error.NoSuchAlertException(e.message) from e
+            if any(message in e.message for message in self.invalid_argument_messages):
+                raise webdriver_bidi_error.InvalidArgumentException(e.message) from e
             raise
 
-    def set_virtual_payment_handler(self, identifier):
-        self._execute("setVirtualPaymentHandler", {"paymentMethodIdentifier": identifier})
+    async def set_virtual_payment_handler(self, context, payment_method):
+        await self._execute(context, "setVirtualPaymentHandler",
+                            paymentMethod=payment_method)
 
-    def clear_virtual_payment_handler(self, identifier):
-        self._execute("clearVirtualPaymentHandler", {"paymentMethodIdentifier": identifier})
+    async def handle_request(self, context, accept, details, payer_name,
+                             payer_email, payer_phone):
+        await self._execute(context, "handleRequest", accept=accept,
+                            details=details, payerName=payer_name,
+                            payerEmail=payer_email, payerPhone=payer_phone)
 
-    def accept_payment_request(self, details, payer_name, payer_email, payer_phone):
-        params = {key: value for key, value in [("details", details),
-                                                ("payerName", payer_name),
-                                                ("payerEmail", payer_email),
-                                                ("payerPhone", payer_phone)]
-                  if value is not None}
-        self._execute("acceptPaymentRequest", params)
+    async def change_shipping_address(self, context, shipping_address):
+        await self._execute(context, "changeShippingAddress",
+                            shippingAddress=shipping_address)
 
-    def abort_payment_request(self):
-        self._execute("abortPaymentRequest")
+    async def change_shipping_option(self, context, shipping_option):
+        await self._execute(context, "changeShippingOption",
+                            shippingOption=shipping_option)
 
-    def change_shipping_address(self, address):
-        self._execute("changeShippingAddress", {"address": address})
+    async def change_payment_method(self, context, method_details):
+        await self._execute(context, "changePaymentMethod",
+                            methodDetails=method_details)
 
-    def change_shipping_option(self, shipping_option_id):
-        self._execute("changeShippingOption", {"shippingOptionId": shipping_option_id})
+    async def change_payer_detail(self, context, payer_name, payer_email,
+                                  payer_phone):
+        await self._execute(context, "changePayerDetail", payerName=payer_name,
+                            payerEmail=payer_email, payerPhone=payer_phone)
 
-    def change_payment_method(self, method_details):
-        params = {"methodDetails": method_details} if method_details is not None else {}
-        self._execute("changePaymentMethod", params)
+    async def indicate_internal_error(self, context):
+        await self._execute(context, "indicateInternalError")
 
-    def change_payer_detail(self, payer_name, payer_email, payer_phone):
-        params = {key: value for key, value in [("payerName", payer_name),
-                                                ("payerEmail", payer_email),
-                                                ("payerPhone", payer_phone)]
-                  if value is not None}
-        self._execute("changePayerDetail", params)
 
-    def indicate_payment_handler_internal_error(self):
-        self._execute("indicatePaymentHandlerInternalError")
+class ChromeDriverBidiEventsProtocolPart(WebDriverBidiEventsProtocolPart):
+    """Subscribes to the paymentRequest module's events as the Page domain
+    events of Chromium's prototype, which Chromium's WebDriver BiDi
+    implementation sends as goog:cdp events, and passes them on under the
+    module's names."""
 
-    def get_payment_request_details(self):
-        return self._execute("getPaymentRequestDetails")["details"]
+    cdp_events = {
+        "paymentRequest.requestShown": "goog:cdp.Page.requestShown",
+        "paymentRequest.requestUpdated": "goog:cdp.Page.requestUpdated",
+    }
+
+    async def subscribe(self, events, contexts):
+        return await super().subscribe(
+            [self.cdp_events.get(event, event) for event in events], contexts)
+
+    def add_event_listener(self, name, fn):
+        module_events = {cdp: event for event, cdp in self.cdp_events.items()}
+
+        async def on_event(method, params):
+            if method not in module_events:
+                return await fn(method, params)
+            contexts = self.parent.bidi_payment_request.contexts_by_session
+            return await fn(module_events[method], {
+                "context": contexts.get(params["session"]),
+                "details": params["params"]["details"],
+            })
+
+        return super().add_event_listener(self.cdp_events.get(name, name),
+                                          on_event)
 
 
 class ChromeDriverAccessibilityProtocolPart(WebDriverAccessibilityProtocolPart):
@@ -423,7 +465,6 @@ class ChromeDriverProtocol(WebDriverProtocol):
         ChromeDriverBaseProtocolPart,
         ChromeDriverDevToolsProtocolPart,
         ChromeDriverFedCMProtocolPart,
-        ChromeDriverPaymentRequestProtocolPart,
         ChromeDriverTestDriverProtocolPart,
         ChromeDriverTestharnessProtocolPart,
         ChromeDriverTracingProtocolPart,
@@ -450,7 +491,8 @@ class ChromeDriverBidiProtocol(WebDriverBidiProtocol):
         ChromeDriverBaseProtocolPart,
         ChromeDriverDevToolsProtocolPart,
         ChromeDriverFedCMProtocolPart,
-        ChromeDriverPaymentRequestProtocolPart,
+        ChromeDriverBidiEventsProtocolPart,
+        ChromeDriverBidiPaymentRequestProtocolPart,
         ChromeDriverTestharnessProtocolPart,
         ChromeDriverTracingProtocolPart,
     ]

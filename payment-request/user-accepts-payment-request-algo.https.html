@@ -6,7 +6,7 @@
 </title>
 <script src="/resources/testharness.js"></script>
 <script src="/resources/testharnessreport.js"></script>
-<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver.js?feature=bidi"></script>
 <script src="/resources/testdriver-vendor.js"></script>
 <script src="resources/virtual-payment-handler.js"></script>
 <script>
@@ -96,11 +96,11 @@ function testAcceptRequestAlgorithm(
     const [showPromise] = await showWithActivation(request);
     if (options.requestShipping) {
       await whenShowing(t, showPromise,
-                        () => test_driver.change_shipping_address(shippingAddress));
+                        () => test_driver.bidi.payment_request.change_shipping_address({ shippingAddress }));
       await addressChanged;
     }
     await whenShowing(t, showPromise,
-                      () => test_driver.accept_payment_request(accept));
+                      () => test_driver.bidi.payment_request.handle_request({ accept: true, ...accept }));
     const response = await showPromise;
     assert_true(
       response instanceof PaymentResponse,

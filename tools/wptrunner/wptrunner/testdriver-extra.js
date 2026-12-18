@@ -552,6 +552,103 @@
             on_event);
     };
 
+    window.test_driver_internal.bidi.payment_request.set_virtual_payment_handler =
+        function(params) {
+        return create_action('bidi.payment_request.set_virtual_payment_handler', {
+            // Default to the current window.
+            context: window,
+            ...params
+        });
+    };
+
+    window.test_driver_internal.bidi.payment_request.handle_request =
+        function(params) {
+        return create_action('bidi.payment_request.handle_request', {
+            // Default to the current window.
+            context: window,
+            ...params
+        });
+    };
+
+    window.test_driver_internal.bidi.payment_request.change_shipping_address =
+        function(params) {
+        return create_action('bidi.payment_request.change_shipping_address', {
+            // Default to the current window.
+            context: window,
+            ...params
+        });
+    };
+
+    window.test_driver_internal.bidi.payment_request.change_shipping_option =
+        function(params) {
+        return create_action('bidi.payment_request.change_shipping_option', {
+            // Default to the current window.
+            context: window,
+            ...params
+        });
+    };
+
+    window.test_driver_internal.bidi.payment_request.change_payment_method =
+        function(params) {
+        return create_action('bidi.payment_request.change_payment_method', {
+            // Default to the current window.
+            context: window,
+            ...params
+        });
+    };
+
+    window.test_driver_internal.bidi.payment_request.change_payer_detail =
+        function(params) {
+        return create_action('bidi.payment_request.change_payer_detail', {
+            // Default to the current window.
+            context: window,
+            ...params
+        });
+    };
+
+    window.test_driver_internal.bidi.payment_request.indicate_internal_error =
+        function(params) {
+        return create_action('bidi.payment_request.indicate_internal_error', {
+            // Default to the current window.
+            context: window,
+            ...params
+        });
+    };
+
+    window.test_driver_internal.bidi.payment_request.request_shown.subscribe =
+        function(params) {
+        return subscribe(
+            {...params, events: ['paymentRequest.requestShown']})
+    };
+
+    window.test_driver_internal.bidi.payment_request.request_shown.on =
+        function(callback) {
+        const on_event = (event) => {
+            callback(event.payload);
+        };
+        event_target.addEventListener(
+            'paymentRequest.requestShown', on_event);
+        return () => event_target.removeEventListener(
+                    'paymentRequest.requestShown', on_event);
+    };
+
+    window.test_driver_internal.bidi.payment_request.request_updated.subscribe =
+        function(params) {
+        return subscribe(
+            {...params, events: ['paymentRequest.requestUpdated']})
+    };
+
+    window.test_driver_internal.bidi.payment_request.request_updated.on =
+        function(callback) {
+        const on_event = (event) => {
+            callback(event.payload);
+        };
+        event_target.addEventListener(
+            'paymentRequest.requestUpdated', on_event);
+        return () => event_target.removeEventListener(
+                    'paymentRequest.requestUpdated', on_event);
+    };
+
     window.test_driver_internal.bidi.permissions.set_permission = function (params) {
         return create_action("bidi.permissions.set_permission", {
             // Default to the current window's origin.
@@ -706,56 +803,6 @@
 
     window.test_driver_internal.set_spc_transaction_mode = function(mode, context = null) {
         return create_context_action("set_spc_transaction_mode", context, {mode});
-    };
-
-    window.test_driver_internal.set_virtual_payment_handler = function(identifier, context = null) {
-        return create_context_action("set_virtual_payment_handler", context, {identifier});
-    };
-
-    window.test_driver_internal.clear_virtual_payment_handler = function(identifier, context = null) {
-        return create_context_action("clear_virtual_payment_handler", context, {identifier});
-    };
-
-    window.test_driver_internal.accept_payment_request = function(params, context = null) {
-        // Members that are not given are left out, since BiDi would pass
-        // them on as undefined.
-        const keys = ["details", "payerName", "payerEmail", "payerPhone"];
-        return create_context_action("accept_payment_request", context,
-                                     Object.fromEntries(keys.filter(key => params[key] !== undefined)
-                                                            .map(key => [key, params[key]])));
-    };
-
-    window.test_driver_internal.abort_payment_request = function(context = null) {
-        return create_context_action("abort_payment_request", context, {});
-    };
-
-    window.test_driver_internal.change_shipping_address = function(address, context = null) {
-        return create_context_action("change_shipping_address", context, {address});
-    };
-
-    window.test_driver_internal.change_shipping_option = function(shipping_option_id, context = null) {
-        return create_context_action("change_shipping_option", context, {shipping_option_id});
-    };
-
-    window.test_driver_internal.change_payment_method = function(method_details, context = null) {
-        return create_context_action("change_payment_method", context, {method_details});
-    };
-
-    window.test_driver_internal.change_payer_detail = function(params, context = null) {
-        // Members that are not given are left out, since BiDi would pass
-        // them on as undefined.
-        const keys = ["payerName", "payerEmail", "payerPhone"];
-        return create_context_action("change_payer_detail", context,
-                                     Object.fromEntries(keys.filter(key => params[key] !== undefined)
-                                                            .map(key => [key, params[key]])));
-    };
-
-    window.test_driver_internal.indicate_payment_handler_internal_error = function(context = null) {
-        return create_context_action("indicate_payment_handler_internal_error", context, {});
-    };
-
-    window.test_driver_internal.get_payment_request_details = function(context = null) {
-        return create_context_action("get_payment_request_details", context, {});
     };
 
     window.test_driver_internal.set_rph_registration_mode = function(mode, context = null) {

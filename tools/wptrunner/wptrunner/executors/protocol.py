@@ -656,6 +656,86 @@ class BidiEventsProtocolPart(ProtocolPart):
         pass
 
 
+class BidiPaymentRequestProtocolPart(ProtocolPart):
+    """Protocol part for the paymentRequest module, which acts on a payment
+    request through a virtual payment handler"""
+    __metaclass__ = ABCMeta
+
+    name = "bidi_payment_request"
+
+    @abstractmethod
+    async def set_virtual_payment_handler(self, context: str,
+                                          payment_method: Optional[str]) -> None:
+        """Set the payment method that has a virtual payment handler
+
+        :param context: The browsing context of the tab
+        :param payment_method: A URL-based payment method identifier, or None"""
+        pass
+
+    @abstractmethod
+    async def handle_request(self, context: str, accept: bool,
+                             details: Optional[Dict[str, Any]],
+                             payer_name: Optional[str],
+                             payer_email: Optional[str],
+                             payer_phone: Optional[str]) -> None:
+        """Accept or abort the payment request
+
+        :param context: The browsing context of the tab
+        :param accept: Whether the user accepts the request
+        :param details: The response's details, or None
+        :param payer_name: The payer's name, or None
+        :param payer_email: The payer's email, or None
+        :param payer_phone: The payer's phone, or None"""
+        pass
+
+    @abstractmethod
+    async def change_shipping_address(self, context: str,
+                                      shipping_address: Dict[str, Any]) -> None:
+        """Change the payment request's shipping address
+
+        :param context: The browsing context of the tab
+        :param shipping_address: The address"""
+        pass
+
+    @abstractmethod
+    async def change_shipping_option(self, context: str,
+                                     shipping_option: str) -> None:
+        """Change the payment request's shipping option
+
+        :param context: The browsing context of the tab
+        :param shipping_option: The id of a shipping option"""
+        pass
+
+    @abstractmethod
+    async def change_payment_method(self, context: str,
+                                    method_details: Optional[Dict[str, Any]]) -> None:
+        """Change the payment request's payment method details
+
+        :param context: The browsing context of the tab
+        :param method_details: The method details, or None"""
+        pass
+
+    @abstractmethod
+    async def change_payer_detail(self, context: str,
+                                  payer_name: Optional[str],
+                                  payer_email: Optional[str],
+                                  payer_phone: Optional[str]) -> None:
+        """Change the payer details, during retry()
+
+        :param context: The browsing context of the tab
+        :param payer_name: The payer's name, or None
+        :param payer_email: The payer's email, or None
+        :param payer_phone: The payer's phone, or None"""
+        pass
+
+    @abstractmethod
+    async def indicate_internal_error(self, context: str) -> None:
+        """Make the virtual payment handler indicate an internal error
+
+        :param context: The browsing context of the tab"""
+        pass
+
+
 class BidiPermissionsProtocolPart(ProtocolPart):
     """Protocol part for managing BiDi events"""
     __metaclass__ = ABCMeta
@@ -1164,81 +1244,6 @@ class SPCTransactionsProtocolPart(ProtocolPart):
         """Set the SPC transaction automation mode
 
         :param str mode: The automation mode to set"""
-        pass
-
-class PaymentRequestProtocolPart(ProtocolPart):
-    """Protocol part for acting on a Payment Request through a virtual payment handler"""
-    __metaclass__ = ABCMeta
-
-    name = "payment_request"
-
-    @abstractmethod
-    def set_virtual_payment_handler(self, identifier):
-        """Register a virtual payment handler
-
-        :param str identifier: A URL-based payment method identifier"""
-        pass
-
-    @abstractmethod
-    def clear_virtual_payment_handler(self, identifier):
-        """Remove a virtual payment handler
-
-        :param str identifier: A URL-based payment method identifier"""
-        pass
-
-    @abstractmethod
-    def accept_payment_request(self, details, payer_name, payer_email, payer_phone):
-        """Accept the showing payment request
-
-        :param details: The object the handler responds with, or None
-        :param payer_name: The payer's name, or None
-        :param payer_email: The payer's email, or None
-        :param payer_phone: The payer's phone, or None"""
-        pass
-
-    @abstractmethod
-    def abort_payment_request(self):
-        """Abort the showing payment request"""
-        pass
-
-    @abstractmethod
-    def change_shipping_address(self, address):
-        """Change the shipping address of the showing payment request
-
-        :param address: A ContactAddress dictionary"""
-        pass
-
-    @abstractmethod
-    def change_shipping_option(self, shipping_option_id):
-        """Change the shipping option of the showing payment request
-
-        :param str shipping_option_id: The id of a shipping option"""
-        pass
-
-    @abstractmethod
-    def change_payment_method(self, method_details):
-        """Change the payment method of the showing payment request
-
-        :param method_details: The methodDetails of the event, or None"""
-        pass
-
-    @abstractmethod
-    def change_payer_detail(self, payer_name, payer_email, payer_phone):
-        """Change the payer details of the showing payment request
-
-        :param payer_name: The payer's name, or None
-        :param payer_email: The payer's email, or None
-        :param payer_phone: The payer's phone, or None"""
-        pass
-
-    @abstractmethod
-    def indicate_payment_handler_internal_error(self):
-        """Make the handler of the showing payment request indicate an internal error"""
-        pass
-
-    @abstractmethod
-    def get_payment_request_details(self):
-        """Get the details of the showing payment request"""
         pass
 
 class RPHRegistrationsProtocolPart(ProtocolPart):

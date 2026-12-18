@@ -4,7 +4,7 @@
 <title>PaymentResponse retry() rejects if doc is not fully active</title>
 <script src="/resources/testharness.js"></script>
 <script src="/resources/testharnessreport.js"></script>
-<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver.js?feature=bidi"></script>
 <script src="/resources/testdriver-vendor.js"></script>
 <script src="../resources/virtual-payment-handler.js"></script>
 <link rel="help" href="https://w3c.github.io/payment-request/#dom-paymentresponse-retry">
@@ -35,7 +35,7 @@ async function getLoadedPaymentResponse(t, iframe, url) {
   const [showPromise] = await test_driver.bless(
       "show payment request", () => [request.show()], iframe.contentWindow);
   await whenShowing(t, showPromise,
-                    () => test_driver.accept_payment_request({ details: {} }));
+                    () => test_driver.bidi.payment_request.handle_request({ accept: true, details: {} }));
   return await showPromise;
 }
 

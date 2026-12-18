@@ -6,7 +6,7 @@
 </title>
 <script src="/resources/testharness.js"></script>
 <script src="/resources/testharnessreport.js"></script>
-<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver.js?feature=bidi"></script>
 <script src="/resources/testdriver-vendor.js"></script>
 <script src="../resources/virtual-payment-handler.js"></script>
 <script>
@@ -163,7 +163,7 @@ function testBadUpdate(testName, badDetails, expectedError, errorCode) {
     // First we check the bad update.
     const [acceptPromise] = await showWithActivation(request);
     await whenShowing(t, acceptPromise,
-                      () => test_driver.change_shipping_address(shippingAddress));
+                      () => test_driver.bidi.payment_request.change_shipping_address({ shippingAddress }));
     let test_func;
     if (typeof expectedError == "function") {
       test_func = promise_rejects_js;

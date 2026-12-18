@@ -6,7 +6,7 @@
 </title>
 <script src="/resources/testharness.js"></script>
 <script src="/resources/testharnessreport.js"></script>
-<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver.js?feature=bidi"></script>
 <script src="/resources/testdriver-vendor.js"></script>
 <script src="../resources/virtual-payment-handler.js"></script>
 <script>
@@ -60,12 +60,11 @@ async function updateAndReadBack(t, updateDetails) {
     };
   });
   const [showPromise] = await showWithActivation(request);
-  const before = await whenShowing(
-      t, showPromise, () => test_driver.get_payment_request_details());
-  await test_driver.change_shipping_address(shippingAddress);
+  const { details: before } = await nextPaymentRequestEvent("shown", showPromise);
+  await test_driver.bidi.payment_request.change_shipping_address({ shippingAddress });
   await handlerPromise;
-  const after = await test_driver.get_payment_request_details();
-  await test_driver.accept_payment_request({ details: {} });
+  const { details: after } = await nextPaymentRequestEvent("updated", showPromise);
+  await test_driver.bidi.payment_request.handle_request({ accept: true, details: {} });
   const response = await showPromise;
   await response.complete("success");
   return { before, after };

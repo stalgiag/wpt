@@ -3,7 +3,7 @@
 <title>PaymentResponse.prototype.onpayerdetailchange attribute</title>
 <script src=/resources/testharness.js></script>
 <script src=/resources/testharnessreport.js></script>
-<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver.js?feature=bidi"></script>
 <script src="/resources/testdriver-vendor.js"></script>
 <script src="../resources/virtual-payment-handler.js"></script>
 <script src="automated-helpers.js"></script>
@@ -24,7 +24,7 @@ function runTest(testName, options, error, change, expected) {
     });
     const retryPromise = response.retry({ error });
     await whenShowing(t, retryPromise,
-                      () => test_driver.change_payer_detail(change));
+                      () => test_driver.bidi.payment_request.change_payer_detail(change));
     const event = await eventPromise;
     assert_true(event instanceof PaymentRequestUpdateEvent);
     // The payer detail changed algorithm has updated the response.
@@ -39,7 +39,7 @@ function runTest(testName, options, error, change, expected) {
       assert_equals(response[prop], value);
     }
     // Pay again, with the changed payer details.
-    await test_driver.accept_payment_request({ details: {}, ...change });
+    await test_driver.bidi.payment_request.handle_request({ accept: true, details: {}, ...change });
     await retryPromise;
     await response.complete("success");
   }, testName);

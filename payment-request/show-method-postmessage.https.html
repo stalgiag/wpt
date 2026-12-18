@@ -4,7 +4,7 @@
 <link rel="help" href="https://w3c.github.io/browser-payment-api/#show-method">
 <script src="/resources/testharness.js"></script>
 <script src="/resources/testharnessreport.js"></script>
-<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver.js?feature=bidi"></script>
 <script src="/resources/testdriver-vendor.js"></script>
 <script src="resources/virtual-payment-handler.js"></script>
 <iframe width="100%" id="iframe" src="resources/show-method-postmessage-iframe.html" allow="payment"></iframe>
@@ -34,7 +34,7 @@ promise_test(async t => {
   });
   // The user pays.
   await whenShowing(t, promiseForResponse,
-                    () => test_driver.accept_payment_request({ details: {} }));
+                    () => test_driver.bidi.payment_request.handle_request({ accept: true, details: {} }));
   const actualId = await promiseForResponse;
   assert_equals(actualId, expectedId, "ids must match");
 }, "show() is triggered by user activation passed through postMessage() and a promise");

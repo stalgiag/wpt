@@ -4,7 +4,7 @@
 <link rel="help" href="https://www.w3.org/TR/payment-request/#updatewith()-method">
 <script src="/resources/testharness.js"></script>
 <script src="/resources/testharnessreport.js"></script>
-<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver.js?feature=bidi"></script>
 <script src="/resources/testdriver-vendor.js"></script>
 <script src="resources/virtual-payment-handler.js"></script>
 <script>
@@ -79,7 +79,7 @@ function runTest(testName, { invalidMethod }) {
     request.addEventListener("shippingaddresschange", listener, { once: true });
     const [showPromise] = await showWithActivation(request);
     await whenShowing(t, showPromise,
-                      () => test_driver.change_shipping_address(shippingAddress));
+                      () => test_driver.bidi.payment_request.change_shipping_address({ shippingAddress }));
     await promise_rejects_js(t, RangeError, showPromise);
   }, testName);
 }

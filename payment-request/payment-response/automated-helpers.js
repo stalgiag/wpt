@@ -9,8 +9,10 @@
  * @param {Test} t
  * @param {PaymentOptions?} options
  * @param {String?} id
- * @param {Object} acceptParams The params of test_driver.accept_payment_request().
- * @param {Object?} shippingAddress The params of test_driver.change_shipping_address().
+ * @param {Object} acceptParams The params of
+ *     test_driver.bidi.payment_request.handle_request(), other than accept.
+ * @param {Object?} shippingAddress The shippingAddress of
+ *     test_driver.bidi.payment_request.change_shipping_address().
  */
 async function getAcceptedPaymentRequestResponse(t, options, id, acceptParams,
                                                  shippingAddress) {
@@ -54,11 +56,11 @@ async function getAcceptedPaymentRequestResponse(t, options, id, acceptParams,
   const [showPromise] = await showWithActivation(request);
   if (options && options.requestShipping) {
     await whenShowing(t, showPromise,
-                      () => test_driver.change_shipping_address(shippingAddress));
+                      () => test_driver.bidi.payment_request.change_shipping_address({ shippingAddress }));
     await addressChanged;
   }
   await whenShowing(t, showPromise,
-                    () => test_driver.accept_payment_request(acceptParams));
+                    () => test_driver.bidi.payment_request.handle_request({ accept: true, ...acceptParams }));
   const response = await showPromise;
   return { request, response };
 }
@@ -69,7 +71,8 @@ async function getAcceptedPaymentRequestResponse(t, options, id, acceptParams,
  * @param {Test} t
  * @param {PaymentOptions?} options
  * @param {Object} expected What property values are expected to pass the test.
- * @param {Object} acceptParams The params of test_driver.accept_payment_request().
+ * @param {Object} acceptParams The params of
+ *     test_driver.bidi.payment_request.handle_request(), other than accept.
  * @param {String?} id And id for the request/response pair.
  */
 async function runAutomatedTest(t, options, expected = {}, acceptParams = {},
